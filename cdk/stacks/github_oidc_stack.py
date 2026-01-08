@@ -70,6 +70,14 @@ class GitHubOIDCStack(Stack):
         branch_conditions.append(
             f"repo:{self.github_org}/{self.github_repo}:pull_request"
         )
+        
+        # Allow GitHub environments (workflow uses 'environment: production')
+        branch_conditions.append(
+            f"repo:{self.github_org}/{self.github_repo}:environment:production"
+        )
+        branch_conditions.append(
+            f"repo:{self.github_org}/{self.github_repo}:environment:staging"
+        )
 
         self.deploy_role = iam.Role(
             self, "GitHubActionsDeployRole",
