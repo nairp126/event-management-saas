@@ -1,0 +1,52 @@
+# Include production requirements
+-r requirements.txt
+
+# Testing Framework
+pytest==7.4.3
+pytest-asyncio==0.21.1
+pytest-cov==4.1.0
+pytest-mock==3.12.0
+pytest-xdist==3.5.0
+coverage==7.3.2
+
+# Test Data Generation
+faker==20.1.0
+factory-boy==3.3.0
+
+# Code Formatting and Linting
+black==23.11.0
+isort==5.12.0
+flake8==6.1.0
+flake8-docstrings==1.7.0
+flake8-import-order==0.18.2
+bandit==1.7.5
+
+# Type Checking
+mypy==1.7.1
+types-redis==4.6.0.11
+types-python-dateutil==2.8.19.14
+types-requests==2.28.11.17
+
+# Documentation
+mkdocs==1.5.3
+mkdocs-material==9.4.8
+mkdocstrings[python]==0.24.0
+
+# Database Tools
+pgcli==4.0.1
+
+# Development Utilities
+pre-commit==3.6.0
+watchfiles==0.21.0
+ipython==8.18.1
+ipdb==0.13.13
+
+# Load Testing
+locust==2.17.0
+
+# API Documentation
+httpie==3.2.2
+
+# Security Scanning
+safety>=3.0.0
+semgrep==1.45.0
