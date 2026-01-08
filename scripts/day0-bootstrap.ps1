@@ -63,8 +63,15 @@ $DB_SECRET_VALUE = @{
 } | ConvertTo-Json -Compress
 
 # Create database secret
-$existingSecret = aws secretsmanager describe-secret --secret-id $DB_SECRET_NAME --region $AWS_REGION 2>&1
-if ($LASTEXITCODE -eq 0) {
+$dbSecretExists = $false
+try {
+    $null = aws secretsmanager describe-secret --secret-id $DB_SECRET_NAME --region $AWS_REGION 2>$null
+    $dbSecretExists = ($LASTEXITCODE -eq 0)
+} catch {
+    $dbSecretExists = $false
+}
+
+if ($dbSecretExists) {
     Write-Host "Updating existing secret: $DB_SECRET_NAME"
     aws secretsmanager update-secret --secret-id $DB_SECRET_NAME --secret-string $DB_SECRET_VALUE --region $AWS_REGION | Out-Null
 } else {
@@ -80,10 +87,19 @@ $APP_SECRET_VALUE = @{
     api_key = -join ((48..57) + (97..102) | Get-Random -Count 64 | ForEach-Object {[char]$_})
 } | ConvertTo-Json -Compress
 
-$existingAppSecret = aws secretsmanager describe-secret --secret-id $APP_SECRET_NAME --region $AWS_REGION 2>&1
-if ($LASTEXITCODE -eq 0) {
+$appSecretExists = $false
+try {
+    $null = aws secretsmanager describe-secret --secret-id $APP_SECRET_NAME --region $AWS_REGION 2>$null
+    $appSecretExists = ($LASTEXITCODE -eq 0)
+} catch {
+    $appSecretExists = $false
+}
+
+if ($appSecretExists) {
+    Write-Host "Updating existing secret: $APP_SECRET_NAME"
     aws secretsmanager update-secret --secret-id $APP_SECRET_NAME --secret-string $APP_SECRET_VALUE --region $AWS_REGION | Out-Null
 } else {
+    Write-Host "Creating new secret: $APP_SECRET_NAME"
     aws secretsmanager create-secret --name $APP_SECRET_NAME --description "Application secrets" --secret-string $APP_SECRET_VALUE --region $AWS_REGION | Out-Null
 }
 

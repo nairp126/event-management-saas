@@ -167,7 +167,19 @@ class Settings(BaseSettings):
         if all([self.DATABASE_HOST, self.DATABASE_USER, self.DATABASE_PASSWORD, self.DATABASE_NAME]):
             return f"postgresql+psycopg://{self.DATABASE_USER}:{self.DATABASE_PASSWORD}@{self.DATABASE_HOST}:{self.DATABASE_PORT}/{self.DATABASE_NAME}"
         
-        raise ValueError("Database configuration is incomplete")
+        # Provide detailed error message about what's missing
+        missing = []
+        if not self.DATABASE_HOST:
+            missing.append("DATABASE_HOST")
+        if not self.DATABASE_USER:
+            missing.append("DATABASE_USER")
+        if not self.DATABASE_PASSWORD:
+            missing.append("DATABASE_PASSWORD")
+        if not self.DATABASE_NAME:
+            missing.append("DATABASE_NAME")
+        
+        raise ValueError(f"Database configuration is incomplete. Missing: {', '.join(missing)}. "
+                        f"Set DATABASE_URL or provide all individual components.")
     
     def get_redis_url(self) -> str:
         """Get Redis URL, building from components if needed."""

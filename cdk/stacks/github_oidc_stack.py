@@ -78,6 +78,9 @@ class GitHubOIDCStack(Stack):
         branch_conditions.append(
             f"repo:{self.github_org}/{self.github_repo}:environment:staging"
         )
+        branch_conditions.append(
+            f"repo:{self.github_org}/{self.github_repo}:environment:dev"
+        )
 
         self.deploy_role = iam.Role(
             self, "GitHubActionsDeployRole",
@@ -188,6 +191,45 @@ class GitHubOIDCStack(Stack):
                 ],
                 resources=[
                     f"arn:aws:iam::{self.account}:role/cdk-*"
+                ]
+            )
+        )
+        
+        # CodeDeploy permissions for CI/CD
+        self.deploy_role.add_to_policy(
+            iam.PolicyStatement(
+                sid="CodeDeployPermissions",
+                effect=iam.Effect.ALLOW,
+                actions=[
+                    "codedeploy:CreateDeployment",
+                    "codedeploy:GetDeployment",
+                    "codedeploy:GetDeploymentConfig",
+                    "codedeploy:GetApplicationRevision",
+                    "codedeploy:RegisterApplicationRevision",
+                    "codedeploy:GetApplication",
+                    "codedeploy:GetDeploymentGroup"
+                ],
+                resources=[
+                    f"arn:aws:codedeploy:{self.region}:{self.account}:application:attendance-saas-*",
+                    f"arn:aws:codedeploy:{self.region}:{self.account}:deploymentgroup:attendance-saas-*/*",
+                    f"arn:aws:codedeploy:{self.region}:{self.account}:deploymentconfig:*"
+                ]
+            )
+        )
+        
+        # S3 permissions for deployment artifacts
+        self.deploy_role.add_to_policy(
+            iam.PolicyStatement(
+                sid="DeploymentBucketPermissions",
+                effect=iam.Effect.ALLOW,
+                actions=[
+                    "s3:PutObject",
+                    "s3:GetObject",
+                    "s3:ListBucket"
+                ],
+                resources=[
+                    f"arn:aws:s3:::attendance-saas-deployments-{self.account}-*",
+                    f"arn:aws:s3:::attendance-saas-deployments-{self.account}-*/*"
                 ]
             )
         )

@@ -24,7 +24,9 @@ from aws_cdk import (
     aws_sqs as sqs,
     aws_ssm as ssm,
     aws_secretsmanager as secretsmanager,
-    Duration
+    aws_codedeploy as codedeploy,
+    Duration,
+    RemovalPolicy,
 )
 from constructs import Construct
 from config.constants import APP_PORT
@@ -76,6 +78,9 @@ class ComputeStack(cdk.Stack):
         
         # Create scaling policies
         self._create_scaling_policies()
+        
+        # Create CodeDeploy for CI/CD
+        self._create_codedeploy()
 
         # Export values
         self._create_exports()
@@ -311,6 +316,17 @@ rm -rf aws awscliv2.zip
 wget https://s3.amazonaws.com/amazoncloudwatch-agent/amazon_linux/amd64/latest/amazon-cloudwatch-agent.rpm
 rpm -U ./amazon-cloudwatch-agent.rpm
 
+# Install CodeDeploy agent
+echo "Installing CodeDeploy agent..."
+dnf install -y ruby wget
+cd /home
+wget https://aws-codedeploy-{self.region}.s3.{self.region}.amazonaws.com/latest/install
+chmod +x ./install
+./install auto
+systemctl enable codedeploy-agent
+systemctl start codedeploy-agent
+cd -
+
 # Create application user
 useradd -m -s /bin/bash appuser
 mkdir -p /opt/attendance-saas
@@ -325,10 +341,37 @@ chown -R appuser:appuser /opt/attendance-saas /var/log/attendance-saas
 su - appuser -c "python3 -m venv /opt/attendance-saas/venv"
 
 # Install Python dependencies (placeholder - you'll update this)
-su - appuser -c "/opt/attendance-saas/venv/bin/pip install fastapi uvicorn sqlalchemy psycopg2-binary redis boto3 python-multipart"
+su - appuser -c "/opt/attendance-saas/venv/bin/pip install fastapi uvicorn sqlalchemy psycopg2-binary redis boto3 python-multipart alembic"
 
-# Create environment file
-cat > /opt/attendance-saas/.env << 'EOF'
+# ===== Fetch configuration from AWS =====
+echo "Fetching configuration from Parameter Store..."
+
+# Database configuration from Parameter Store
+DATABASE_HOST=$(aws ssm get-parameter --name "/attendance-saas/{self.env_name}/database/host" --query "Parameter.Value" --output text --region {self.region})
+DATABASE_PORT=$(aws ssm get-parameter --name "/attendance-saas/{self.env_name}/database/port" --query "Parameter.Value" --output text --region {self.region})
+DATABASE_NAME=$(aws ssm get-parameter --name "/attendance-saas/{self.env_name}/database/name" --query "Parameter.Value" --output text --region {self.region})
+
+# Redis configuration
+REDIS_ENDPOINT=$(aws ssm get-parameter --name "/attendance-saas/{self.env_name}/redis/endpoint" --query "Parameter.Value" --output text --region {self.region})
+
+# SQS configuration (may not exist yet)
+TICKET_QUEUE_URL=$(aws ssm get-parameter --name "/attendance-saas/{self.env_name}/queues/ticket-generation/url" --query "Parameter.Value" --output text --region {self.region} 2>/dev/null || echo "")
+
+# Database credentials from Secrets Manager
+echo "Fetching database credentials from Secrets Manager..."
+DB_SECRET=$(aws secretsmanager get-secret-value --secret-id "/attendance-saas/{self.env_name}/database/credentials" --query "SecretString" --output text --region {self.region})
+DATABASE_USER=$(echo "$DB_SECRET" | python3 -c "import sys, json; print(json.load(sys.stdin).get('username', 'postgres'))")
+DATABASE_PASSWORD=$(echo "$DB_SECRET" | python3 -c "import sys, json; print(json.load(sys.stdin).get('password', ''))")
+
+# Log fetched values (redacted for security)
+echo "DATABASE_HOST: ${{DATABASE_HOST:0:30}}..."
+echo "DATABASE_PORT: $DATABASE_PORT"
+echo "DATABASE_NAME: $DATABASE_NAME"
+echo "DATABASE_USER: $DATABASE_USER"
+echo "REDIS_ENDPOINT: ${{REDIS_ENDPOINT:0:30}}..."
+
+# ===== Create environment file with fetched values =====
+cat > /opt/attendance-saas/.env << EOF
 # Environment
 NODE_ENV={self.env_name}
 ENVIRONMENT={self.env_name}
@@ -337,27 +380,33 @@ ENVIRONMENT={self.env_name}
 AWS_REGION={self.region}
 AWS_ACCOUNT_ID={self.account}
 
-# Database (will be populated from Parameter Store)
-DATABASE_HOST=$(aws ssm get-parameter --name "/attendance-saas/{self.env_name}/database/host" --query "Parameter.Value" --output text --region {self.region})
-DATABASE_PORT=$(aws ssm get-parameter --name "/attendance-saas/{self.env_name}/database/port" --query "Parameter.Value" --output text --region {self.region})
-DATABASE_NAME=$(aws ssm get-parameter --name "/attendance-saas/{self.env_name}/database/name" --query "Parameter.Value" --output text --region {self.region})
+# Database Configuration
+DATABASE_HOST=$DATABASE_HOST
+DATABASE_PORT=$DATABASE_PORT
+DATABASE_NAME=$DATABASE_NAME
+DATABASE_USER=$DATABASE_USER
+DATABASE_PASSWORD=$DATABASE_PASSWORD
 
-# Redis
-REDIS_ENDPOINT=$(aws ssm get-parameter --name "/attendance-saas/{self.env_name}/redis/endpoint" --query "Parameter.Value" --output text --region {self.region})
+# Redis Configuration
+REDIS_URL=redis://$REDIS_ENDPOINT
 
 # S3 Buckets
-STATIC_BUCKET={self.static_bucket.bucket_name}
-TICKETS_BUCKET={self.tickets_bucket.bucket_name}
+S3_STATIC_BUCKET={self.static_bucket.bucket_name}
+S3_TICKETS_BUCKET={self.tickets_bucket.bucket_name}
 
 # SQS Queues
-TICKET_QUEUE_URL=$(aws ssm get-parameter --name "/attendance-saas/{self.env_name}/queues/ticket-generation/url" --query "Parameter.Value" --output text --region {self.region})
+SQS_TICKET_QUEUE_URL=$TICKET_QUEUE_URL
 
 # Cognito
-USER_POOL_ID={self.user_pool.user_pool_id}
-CLIENT_ID={self.user_pool_client.user_pool_client_id}
+COGNITO_USER_POOL_ID={self.user_pool.user_pool_id}
+COGNITO_APP_CLIENT_ID={self.user_pool_client.user_pool_client_id}
+COGNITO_REGION={self.region}
 EOF
 
 chown appuser:appuser /opt/attendance-saas/.env
+chmod 600 /opt/attendance-saas/.env
+
+echo "Environment file created successfully"
 
 # Create application service file
 cat > /etc/systemd/system/attendance-saas.service << 'EOF'
@@ -608,6 +657,48 @@ echo "EC2 instance setup completed successfully"
             cooldown=Duration.minutes(3)
         )
 
+    def _create_codedeploy(self) -> None:
+        """Create CodeDeploy application and deployment group for CI/CD."""
+        
+        # Create S3 bucket for deployment artifacts
+        self.deployment_bucket = s3.Bucket(
+            self, "DeploymentBucket",
+            bucket_name=f"attendance-saas-deployments-{self.account}-{self.env_name}",
+            encryption=s3.BucketEncryption.S3_MANAGED,
+            block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+            removal_policy=RemovalPolicy.DESTROY,
+            auto_delete_objects=True,
+            lifecycle_rules=[
+                s3.LifecycleRule(
+                    id="CleanupOldDeployments",
+                    expiration=Duration.days(30),
+                    enabled=True
+                )
+            ]
+        )
+        
+        # Grant EC2 instances access to deployment bucket
+        self.deployment_bucket.grant_read(self.instance_role)
+        
+        # Create CodeDeploy Application
+        self.codedeploy_app = codedeploy.ServerApplication(
+            self, "CodeDeployApplication",
+            application_name=f"attendance-saas-{self.env_name}"
+        )
+        
+        # Create CodeDeploy Deployment Group
+        self.deployment_group = codedeploy.ServerDeploymentGroup(
+            self, "DeploymentGroup",
+            application=self.codedeploy_app,
+            deployment_group_name=f"attendance-saas-{self.env_name}-dg",
+            auto_scaling_groups=[self.auto_scaling_group],
+            install_agent=True,
+            deployment_config=codedeploy.ServerDeploymentConfig.ONE_AT_A_TIME,
+            auto_rollback=codedeploy.AutoRollbackConfig(
+                failed_deployment=True,
+                stopped_deployment=True
+            )
+        )
 
     
     def _create_exports(self) -> None:
@@ -657,4 +748,26 @@ echo "EC2 instance setup completed successfully"
             value=f"{protocol}://{self.alb.load_balancer_dns_name}",
             export_name=f"{self.env_name}-Application-URL",
             description="Application URL"
+        )
+        
+        # CodeDeploy outputs
+        cdk.CfnOutput(
+            self, "DeploymentBucketName",
+            value=self.deployment_bucket.bucket_name,
+            export_name=f"{self.env_name}-DeploymentBucket-Name",
+            description="S3 bucket for deployment artifacts"
+        )
+        
+        cdk.CfnOutput(
+            self, "CodeDeployApplicationOutput",
+            value=self.codedeploy_app.application_name,
+            export_name=f"{self.env_name}-CodeDeploy-Application",
+            description="CodeDeploy application name"
+        )
+        
+        cdk.CfnOutput(
+            self, "CodeDeployDeploymentGroup",
+            value=self.deployment_group.deployment_group_name,
+            export_name=f"{self.env_name}-CodeDeploy-DeploymentGroup",
+            description="CodeDeploy deployment group name"
         )

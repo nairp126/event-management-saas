@@ -1,0 +1,40 @@
+# Default behavior: auto-detect
+* text=auto
+
+# Shell scripts must use LF line endings (for Linux/EC2)
+*.sh text eol=lf
+
+# PowerShell scripts can use CRLF (Windows)
+*.ps1 text eol=crlf
+
+# Batch files for Windows
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Python files
+*.py text eol=lf
+
+# Configuration files
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.toml text eol=lf
+
+# Docker files
+Dockerfile text eol=lf
+*.dockerfile text eol=lf
+docker-compose*.yml text eol=lf
+
+# Keep binary files as-is
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.tar.gz binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
