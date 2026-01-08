@@ -1,4 +1,3 @@
-@"
 # Dependencies
 node_modules/
 __pycache__/
@@ -22,9 +21,18 @@ build/
 .DS_Store
 Thumbs.db
 
-# AWS
+# AWS CDK
 cdk.out/
 .aws-sam/
+cdk.context.json
+
+# Python
+venv/
+.venv/
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
 
 # Database
 *.sqlite3
@@ -34,28 +42,5 @@ cdk.out/
 logs/
 *.log
 
-# Coverage
-coverage/
-.coverage
-.pytest_cache/
-
-# CDK
-cdk.context.json
-"@ | Out-File -FilePath .gitignore -Encoding utf8
-
-
-
-# CDK build files
-cdk.out/
-node_modules/
-
-# Python junk
-__pycache__/
-*.pyc
-venv/
-.env
-
-# Frontend junk
-dist/
-build/
+# Frontend
 .next/
