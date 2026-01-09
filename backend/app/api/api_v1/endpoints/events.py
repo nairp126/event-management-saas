@@ -299,7 +299,7 @@ def delete_event(
     # Get attendee count for notification
     attendee_count =  event_service.get_attendee_count(event_id)
     
-     event_service.delete_event(
+    event_service.delete_event(
         event_id=event_id,
         deleted_by=uuid.UUID(current_user.id)
     )
@@ -391,7 +391,7 @@ def publish_event(
             detail=reason
         )
     
-     event_service.publish_event(
+    event_service.publish_event(
         event_id=event_id,
         published_by=uuid.UUID(current_user.id)
     )
@@ -438,7 +438,7 @@ def cancel_event(
             detail=reason
         )
     
-     event_service.cancel_event(
+    event_service.cancel_event(
         event_id=event_id,
         reason=cancellation_reason,
         cancelled_by=uuid.UUID(current_user.id)
@@ -484,7 +484,7 @@ def activate_event(
             detail=reason
         )
     
-     event_service.activate_event(
+    event_service.activate_event(
         event_id=event_id,
         activated_by=uuid.UUID(current_user.id)
     )
