@@ -7,40 +7,40 @@ APP_DIR="/opt/attendance-saas/app"
 AWS_REGION="${AWS_REGION:-ap-south-1}"
 ENV_NAME="${ENV_NAME:-dev}"
 
-# Ensure .env file exists - fetch from AWS if not present
-if [ ! -f /opt/attendance-saas/.env ]; then
-    echo "WARNING: .env file not found, fetching configuration from AWS..."
-    
-    # Fetch from Parameter Store
-    echo "Fetching from Parameter Store..."
-    DATABASE_HOST=$(aws ssm get-parameter --name "/attendance-saas/${ENV_NAME}/database/host" --query "Parameter.Value" --output text --region ${AWS_REGION} 2>/dev/null || echo "localhost")
-    DATABASE_PORT=$(aws ssm get-parameter --name "/attendance-saas/${ENV_NAME}/database/port" --query "Parameter.Value" --output text --region ${AWS_REGION} 2>/dev/null || echo "5432")
-    DATABASE_NAME=$(aws ssm get-parameter --name "/attendance-saas/${ENV_NAME}/database/name" --query "Parameter.Value" --output text --region ${AWS_REGION} 2>/dev/null || echo "attendance_saas")
-    REDIS_ENDPOINT=$(aws ssm get-parameter --name "/attendance-saas/${ENV_NAME}/redis/endpoint" --query "Parameter.Value" --output text --region ${AWS_REGION} 2>/dev/null || echo "localhost:6379")
-    
-    # Fetch S3 bucket names
-    S3_STATIC_BUCKET=$(aws ssm get-parameter --name "/attendance-saas/${ENV_NAME}/buckets/static/name" --query "Parameter.Value" --output text --region ${AWS_REGION} 2>/dev/null || echo "")
-    S3_TICKETS_BUCKET=$(aws ssm get-parameter --name "/attendance-saas/${ENV_NAME}/buckets/tickets/name" --query "Parameter.Value" --output text --region ${AWS_REGION} 2>/dev/null || echo "")
-    
-    # Fetch Cognito config
-    COGNITO_USER_POOL_ID=$(aws ssm get-parameter --name "/attendance-saas/${ENV_NAME}/cognito/user-pool-id" --query "Parameter.Value" --output text --region ${AWS_REGION} 2>/dev/null || echo "")
-    COGNITO_APP_CLIENT_ID=$(aws ssm get-parameter --name "/attendance-saas/${ENV_NAME}/cognito/app-client-id" --query "Parameter.Value" --output text --region ${AWS_REGION} 2>/dev/null || echo "")
-    
-    # Fetch SQS queue URL
-    SQS_TICKET_QUEUE_URL=$(aws ssm get-parameter --name "/attendance-saas/${ENV_NAME}/queues/ticket-generation/url" --query "Parameter.Value" --output text --region ${AWS_REGION} 2>/dev/null || echo "")
-    
-    # Fetch database credentials from Secrets Manager
-    echo "Fetching database credentials from Secrets Manager..."
-    DB_SECRET=$(aws secretsmanager get-secret-value --secret-id "/attendance-saas/${ENV_NAME}/database/credentials" --query "SecretString" --output text --region ${AWS_REGION} 2>/dev/null || echo "{}")
-    DATABASE_USER=$(echo "$DB_SECRET" | python3 -c "import sys, json; print(json.load(sys.stdin).get('username', 'postgres'))" 2>/dev/null || echo "postgres")
-    DATABASE_PASSWORD=$(echo "$DB_SECRET" | python3 -c "import sys, json; print(json.load(sys.stdin).get('password', ''))" 2>/dev/null || echo "")
-    
-    # Get AWS account ID
-    AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query "Account" --output text --region ${AWS_REGION} 2>/dev/null || echo "")
-    
-    # Write environment file
-    echo "Creating .env file..."
-    cat > /opt/attendance-saas/.env << ENVEOF
+# ALWAYS regenerate .env from AWS to ensure latest configuration
+echo "Regenerating .env file from AWS configuration..."
+
+
+# Fetch from Parameter Store
+echo "Fetching from Parameter Store..."
+DATABASE_HOST=$(aws ssm get-parameter --name "/attendance-saas/${ENV_NAME}/database/host" --query "Parameter.Value" --output text --region ${AWS_REGION} 2>/dev/null || echo "localhost")
+DATABASE_PORT=$(aws ssm get-parameter --name "/attendance-saas/${ENV_NAME}/database/port" --query "Parameter.Value" --output text --region ${AWS_REGION} 2>/dev/null || echo "5432")
+DATABASE_NAME=$(aws ssm get-parameter --name "/attendance-saas/${ENV_NAME}/database/name" --query "Parameter.Value" --output text --region ${AWS_REGION} 2>/dev/null || echo "attendance_saas")
+REDIS_ENDPOINT=$(aws ssm get-parameter --name "/attendance-saas/${ENV_NAME}/redis/endpoint" --query "Parameter.Value" --output text --region ${AWS_REGION} 2>/dev/null || echo "localhost:6379")
+
+# Fetch S3 bucket names
+S3_STATIC_BUCKET=$(aws ssm get-parameter --name "/attendance-saas/${ENV_NAME}/buckets/static/name" --query "Parameter.Value" --output text --region ${AWS_REGION} 2>/dev/null || echo "")
+S3_TICKETS_BUCKET=$(aws ssm get-parameter --name "/attendance-saas/${ENV_NAME}/buckets/tickets/name" --query "Parameter.Value" --output text --region ${AWS_REGION} 2>/dev/null || echo "")
+
+# Fetch Cognito config
+COGNITO_USER_POOL_ID=$(aws ssm get-parameter --name "/attendance-saas/${ENV_NAME}/cognito/user-pool-id" --query "Parameter.Value" --output text --region ${AWS_REGION} 2>/dev/null || echo "")
+COGNITO_APP_CLIENT_ID=$(aws ssm get-parameter --name "/attendance-saas/${ENV_NAME}/cognito/app-client-id" --query "Parameter.Value" --output text --region ${AWS_REGION} 2>/dev/null || echo "")
+
+# Fetch SQS queue URL
+SQS_TICKET_QUEUE_URL=$(aws ssm get-parameter --name "/attendance-saas/${ENV_NAME}/queues/ticket-generation/url" --query "Parameter.Value" --output text --region ${AWS_REGION} 2>/dev/null || echo "")
+
+# Fetch database credentials from Secrets Manager
+echo "Fetching database credentials from Secrets Manager..."
+DB_SECRET=$(aws secretsmanager get-secret-value --secret-id "/attendance-saas/${ENV_NAME}/database/credentials" --query "SecretString" --output text --region ${AWS_REGION} 2>/dev/null || echo "{}")
+DATABASE_USER=$(echo "$DB_SECRET" | python3 -c "import sys, json; print(json.load(sys.stdin).get('username', 'postgres'))" 2>/dev/null || echo "postgres")
+DATABASE_PASSWORD=$(echo "$DB_SECRET" | python3 -c "import sys, json; print(json.load(sys.stdin).get('password', ''))" 2>/dev/null || echo "")
+
+# Get AWS account ID
+AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query "Account" --output text --region ${AWS_REGION} 2>/dev/null || echo "")
+
+# Write environment file
+echo "Creating .env file..."
+cat > /opt/attendance-saas/.env << ENVEOF
 # Environment
 ENVIRONMENT=production
 DEBUG=false
@@ -71,11 +71,10 @@ COGNITO_USER_POOL_ID=${COGNITO_USER_POOL_ID}
 COGNITO_APP_CLIENT_ID=${COGNITO_APP_CLIENT_ID}
 COGNITO_REGION=${AWS_REGION}
 ENVEOF
-    
-    chown appuser:appuser /opt/attendance-saas/.env
-    chmod 600 /opt/attendance-saas/.env
-    echo ".env file created successfully"
-fi
+
+chown appuser:appuser /opt/attendance-saas/.env
+chmod 600 /opt/attendance-saas/.env
+echo ".env file created successfully"
 
 # Update systemd service file to point to the new app location
 cat > /etc/systemd/system/attendance-saas.service << 'EOF'
