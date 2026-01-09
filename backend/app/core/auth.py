@@ -47,7 +47,7 @@ JWT_OPTIONS = {
 class TokenPayload(BaseModel):
     """JWT token payload model."""
     sub: str = Field(..., description="User ID")
-    email: str = Field(..., description="User email")
+    email: Optional[str] = Field(None, description="User email")
     email_verified: bool = Field(default=False, description="Email verification status")
     iss: str = Field(..., description="Token issuer")
     aud: str = Field(..., description="Token audience")
@@ -70,7 +70,7 @@ class TokenPayload(BaseModel):
 class CurrentUser(BaseModel):
     """Current authenticated user model."""
     id: str = Field(..., description="User ID from Cognito sub")
-    email: str = Field(..., description="User email")
+    email: Optional[str] = Field(None, description="User email")
     email_verified: bool = Field(default=False, description="Email verification status")
     first_name: Optional[str] = Field(None, description="First name")
     last_name: Optional[str] = Field(None, description="Last name")

@@ -10,7 +10,7 @@ from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Path, Body
 from sqlalchemy.orm import Session
 
-from app.core.auth import get_current_user, get_current_admin_user, require_permissions, CurrentUser
+from app.core.auth import get_current_user, get_current_admin_user, require_permissions, CurrentUser, auth_manager
 from app.core.exceptions import *
 from app.db.session import get_db
 from app.models.user import User, OrganizationUser, UserRole
@@ -35,29 +35,61 @@ def get_current_user_profile(
     
     if not user:
         # JIT Provisioning: Create user if they exist in Cognito but not in DB
-        # This handles the case where the Post-Confirmation Lambda is missing or failed
         try:
+            # Extract basic info from token
+            user_id = uuid.UUID(current_user.id)
+            email = current_user.email
+            given_name = current_user.first_name
+            family_name = current_user.last_name
+            phone_number = current_user.phone_number
+            email_verified = current_user.email_verified
+
+            # If attributes missing (common with Access Tokens), fetch from Cognito
+            if not email or not given_name or not family_name:
+                try:
+                    cognito_user = auth_manager.get_user_info_from_cognito(current_user.id)
+                    attrs = {a['Name']: a['Value'] for a in cognito_user.get('UserAttributes', [])}
+                    
+                    if not email: email = attrs.get('email')
+                    if not given_name: given_name = attrs.get('given_name')
+                    if not family_name: family_name = attrs.get('family_name')
+                    if not phone_number: phone_number = attrs.get('phone_number')
+                    if attrs.get('email_verified') == 'true': email_verified = True
+                except Exception as e:
+                    # Log warning but continue with best effort
+                    print(f"Failed to fetch user info from Cognito: {e}")
+
+            # Safe defaults to satisfy DB constraints
+            if not email:
+                # Should ideally fail here, but let's try to proceed if we have a token
+                # This might fail later with IntegrityError if email is unique/required
+                pass 
+                
+            if not given_name: 
+                given_name = email.split('@')[0] if email else "User"
+            if not family_name: 
+                family_name = "User"
+
             user_data = {
-                "id": uuid.UUID(current_user.id),  # Sync DB ID with Cognito Sub
+                "id": user_id,  # Sync DB ID with Cognito Sub
                 "cognito_user_id": current_user.id,
-                "email": current_user.email,
-                "email_verified": current_user.email_verified,
-                "first_name": current_user.first_name,
-                "last_name": current_user.last_name,
-                "phone_number": current_user.phone_number,
+                "email": email,
+                "email_verified": email_verified,
+                "first_name": given_name,
+                "last_name": family_name,
+                "phone_number": phone_number,
                 "is_active": True
             }
-            # Remove None values to avoid DB constraint issues
+            # Remove None values
             user_data = {k: v for k, v in user_data.items() if v is not None}
             
             user = user_service.create_user(user_data)
-            
+            return user
+
         except Exception as e:
-            # If creation fails, we must raise the original 404 or a 500
-            # Logging would be ideal here
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"User not found and JIT provisioning failed: {str(e)}"
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"JIT provisioning failed: {str(e)}"
             )
     
     return user_service.get_user_profile(user)
