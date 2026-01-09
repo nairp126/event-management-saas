@@ -128,7 +128,8 @@ class Settings(BaseSettings):
     
     class Config:
         extra = "allow"
-        env_file = ".env"
+        # Try multiple .env locations: production path first, then relative for local dev
+        env_file = ("/opt/attendance-saas/.env", ".env", "../.env")
         case_sensitive = True
         
     @field_validator("CORS_ORIGINS",mode="before")
