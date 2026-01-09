@@ -67,7 +67,7 @@ async def lifespan(app: FastAPI):
         logger.info("Database connection successful")
     except Exception as e:
         logger.error(f"Database connection failed: {e}")
-        raise
+        # Don't raise - allow app to start, health check will report unhealthy
     
     # Initialize Redis connection
     try:
