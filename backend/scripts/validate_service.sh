@@ -11,7 +11,10 @@ if systemctl is-active --quiet attendance-saas; then
     echo "Service is running."
 else
     echo "ERROR: Service is not running!"
-    systemctl status attendance-saas
+    echo "=== Service Status ==="
+    systemctl status attendance-saas --no-pager || true
+    echo "=== Recent Logs ==="
+    journalctl -u attendance-saas -n 50 --no-pager || true
     exit 1
 fi
 
@@ -27,4 +30,12 @@ for i in {1..10}; do
 done
 
 echo "ERROR: Health check failed after 10 attempts"
+echo "=== Service Status ==="
+systemctl status attendance-saas --no-pager || true
+echo "=== Recent Logs (last 100 lines) ==="
+journalctl -u attendance-saas -n 100 --no-pager || true
+echo "=== Process Check ==="
+ps aux | grep -E "(uvicorn|python)" || true
+echo "=== Port Check ==="
+ss -tlnp | grep 8000 || netstat -tlnp | grep 8000 || echo "Port 8000 not listening"
 exit 1

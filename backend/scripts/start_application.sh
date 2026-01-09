@@ -76,6 +76,13 @@ chown appuser:appuser /opt/attendance-saas/.env
 chmod 600 /opt/attendance-saas/.env
 echo ".env file created successfully"
 
+# Show what we're working with for debugging
+echo "=== Deployment Debug Info ==="
+echo "App directory contents:"
+ls -la /opt/attendance-saas/app/ | head -20
+echo "Venv bin contents:"
+ls -la /opt/attendance-saas/venv/bin/ | head -10
+
 # Update systemd service file to point to the new app location
 cat > /etc/systemd/system/attendance-saas.service << 'EOF'
 [Unit]
@@ -87,7 +94,8 @@ Type=exec
 User=appuser
 Group=appuser
 WorkingDirectory=/opt/attendance-saas/app
-Environment=PATH=/opt/attendance-saas/venv/bin
+Environment=PATH=/opt/attendance-saas/venv/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PYTHONPATH=/opt/attendance-saas/app
 EnvironmentFile=/opt/attendance-saas/.env
 ExecStart=/opt/attendance-saas/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
 Restart=always
@@ -110,5 +118,12 @@ EOF
 systemctl daemon-reload
 systemctl enable attendance-saas
 systemctl restart attendance-saas
+
+# Give the service a moment to start
+sleep 2
+
+# Check if service started
+echo "=== Service Status After Start ==="
+systemctl status attendance-saas --no-pager || true
 
 echo "=== Application started ==="
