@@ -61,8 +61,8 @@ AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query "Account" --output text --r
 echo ""
 echo "=== Creating .env file ==="
 cat > /opt/attendance-saas/.env << ENVEOF
-# Environment
-ENVIRONMENT=production
+# Environment - MUST match the SSM/Secrets path prefix (dev, staging, production)
+ENVIRONMENT=${ENV_NAME}
 DEBUG=false
 
 # AWS Configuration
