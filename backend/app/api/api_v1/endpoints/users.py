@@ -34,10 +34,31 @@ def get_current_user_profile(
     user = user_service.get_user_by_id(uuid.UUID(current_user.id))
     
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found"
-        )
+        # JIT Provisioning: Create user if they exist in Cognito but not in DB
+        # This handles the case where the Post-Confirmation Lambda is missing or failed
+        try:
+            user_data = {
+                "id": uuid.UUID(current_user.id),  # Sync DB ID with Cognito Sub
+                "cognito_user_id": current_user.id,
+                "email": current_user.email,
+                "email_verified": current_user.email_verified,
+                "first_name": current_user.first_name,
+                "last_name": current_user.last_name,
+                "phone_number": current_user.phone_number,
+                "is_active": True
+            }
+            # Remove None values to avoid DB constraint issues
+            user_data = {k: v for k, v in user_data.items() if v is not None}
+            
+            user = user_service.create_user(user_data)
+            
+        except Exception as e:
+            # If creation fails, we must raise the original 404 or a 500
+            # Logging would be ideal here
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"User not found and JIT provisioning failed: {str(e)}"
+            )
     
     return user_service.get_user_profile(user)
 
