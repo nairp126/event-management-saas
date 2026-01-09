@@ -19,7 +19,7 @@ from app.schemas.user import *
 from app.services.user import UserService
 from app.services.organization import OrganizationService
 from app.schemas.organization import OrganizationUserBulkInvite
-router = APIRouter(prefix="/users", tags=["Users"])
+router = APIRouter(tags=["Users"])
 
 
 @router.get("/me", response_model=UserProfile)
