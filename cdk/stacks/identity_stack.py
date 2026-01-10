@@ -22,6 +22,7 @@ from aws_cdk import CfnJson,Stack,Fn
 from aws_cdk import (
     aws_cognito as cognito,
     aws_iam as iam,
+    aws_ssm as ssm,
 )
 from constructs import Construct
 
@@ -409,10 +410,32 @@ class IdentityStack(cdk.Stack):
             description="Cognito User Pool Domain"
         )
 
+
         # User Pool ARN
         cdk.CfnOutput(
             self, "UserPoolArn",
             value=self.user_pool.user_pool_arn,
             export_name=f"{self.env_name}-UserPool-ARN",
             description="Cognito User Pool ARN"
+        )
+
+        # ============================================================
+        # SSM Parameters for deployment script (start_application.sh)
+        # These are fetched by the EC2 instance during startup
+        # ============================================================
+        
+        # Store User Pool ID in SSM Parameter Store
+        ssm.StringParameter(
+            self, "UserPoolIdParameter",
+            parameter_name=f"/attendance-saas/{self.env_name}/cognito/user-pool-id",
+            string_value=self.user_pool.user_pool_id,
+            description="Cognito User Pool ID for backend authentication"
+        )
+
+        # Store User Pool Client ID in SSM Parameter Store
+        ssm.StringParameter(
+            self, "UserPoolClientIdParameter",
+            parameter_name=f"/attendance-saas/{self.env_name}/cognito/app-client-id",
+            string_value=self.user_pool_client.user_pool_client_id,
+            description="Cognito User Pool Client ID for backend authentication"
         )

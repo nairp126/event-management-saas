@@ -78,11 +78,21 @@ class ApiClient {
         toast.error("Resource not found.");
         break;
       case 422:
-        // Validation errors - handle individually
-        if (data && typeof data === 'object' && 'errors' in data && Array.isArray(data.errors)) {
-          (data.errors as APIError[]).forEach((err: APIError) => {
+        // Validation errors - handle based on backend response format
+        const errorData = data as any;
+        if (errorData?.error?.details && Array.isArray(errorData.error.details)) {
+          errorData.error.details.forEach((err: any) => {
+            toast.error(err.msg || err.detail || 'Validation error');
+          });
+        } else if (errorData?.error?.message) {
+          toast.error(errorData.error.message);
+        } else if (errorData?.errors && Array.isArray(errorData.errors)) {
+          // Fallback for FastAPI default validation format
+          (errorData.errors as APIError[]).forEach((err: APIError) => {
             toast.error(err.detail);
           });
+        } else {
+          toast.error('Validation failed');
         }
         break;
       case 429:

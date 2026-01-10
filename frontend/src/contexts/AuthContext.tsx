@@ -13,6 +13,7 @@ import {
   AuthenticationDetails,
   CognitoUserAttribute,
 } from "amazon-cognito-identity-js";
+import { v4 as uuidv4 } from "uuid";
 // User and Organization are used in AuthState type definition
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import type { User, Organization } from "@/types";
@@ -91,6 +92,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
             const token = session.getIdToken().getJwtToken();
 
+            // Sync token to localStorage for API client interceptor
+            localStorage.setItem("auth_token", token);
+
             // Fetch user data from our API
             userService
               .getCurrentUser()
@@ -137,6 +141,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       cognitoUser.authenticateUser(authenticationDetails, {
         onSuccess: async (session: CognitoUserSession) => {
           const token = session.getIdToken().getJwtToken();
+
+          // Sync token to localStorage for API client interceptor
+          localStorage.setItem("auth_token", token);
 
           try {
             // Fetch user data from our API
@@ -211,7 +218,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }),
       ];
 
-      userPool.signUp(email, password, attributeList, [], (err, result) => {
+      // Generate a unique UUID for the username since Cognito is configured
+      // to not allow email addresses as usernames (but allows email alias)
+      const username = uuidv4();
+
+      userPool.signUp(username, password, attributeList, [], (err, result) => {
         setState((prev) => ({ ...prev, isLoading: false }));
 
         if (err) {
@@ -229,6 +240,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           return;
         }
 
+        // Store the username (UUID) for verification step
+        localStorage.setItem("pendingUsername", username);
+
         showToast.success(
           "Registration successful! Please check your email for verification code."
         );
@@ -239,8 +253,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const confirmEmail = async (email: string, code: string): Promise<void> => {
     return new Promise((resolve, reject) => {
+      // Use the stored UUID username if available, otherwise fall back to email
+      // (though verify usually requires the actual username)
+      const storedUsername = localStorage.getItem("pendingUsername");
+      const usernameToUse = storedUsername || email;
+
       const cognitoUser = new CognitoUser({
-        Username: email,
+        Username: usernameToUse,
         Pool: userPool,
       });
 
@@ -259,6 +278,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           reject(err);
           return;
         }
+
+        // Cleanup
+        localStorage.removeItem("pendingUsername");
 
         showToast.success("Email confirmed successfully! You can now log in.");
         resolve();
@@ -379,6 +401,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       if (currentUser) {
         currentUser.signOut();
       }
+
+      // Clear token from localStorage
+      localStorage.removeItem("auth_token");
 
       setState({
         user: null,
