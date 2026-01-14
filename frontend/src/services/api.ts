@@ -66,8 +66,8 @@ class ApiClient {
     switch (status) {
       case 401:
         toast.error("Session expired. Please log in again.");
-        // Redirect to login or refresh token
-        window.location.href = "/auth/login";
+        // Clear auth token - ProtectedRoute will handle redirect
+        localStorage.removeItem("auth_token");
         break;
       case 403:
         toast.error(
