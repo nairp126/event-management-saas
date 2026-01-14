@@ -106,7 +106,16 @@ class LoggingMiddleware(BaseHTTPMiddleware):
                 exc_info=True
             )
             
-            # Return error response
+            # Return error response with CORS headers to prevent browser blocking
+            origin = request.headers.get("origin", "")
+            cors_headers = {"X-Request-ID": request_id}
+            
+            # Add CORS headers if origin is allowed
+            allowed_origins = ["http://localhost:3000", "http://localhost:3001", "http://localhost:5173"]
+            if origin in allowed_origins:
+                cors_headers["Access-Control-Allow-Origin"] = origin
+                cors_headers["Access-Control-Allow-Credentials"] = "true"
+            
             return JSONResponse(
                 status_code=500,
                 content={
@@ -117,7 +126,7 @@ class LoggingMiddleware(BaseHTTPMiddleware):
                         "timestamp": time.time()
                     }
                 },
-                headers={"X-Request-ID": request_id}
+                headers=cors_headers
             )
     
     def _get_client_ip(self, request: Request) -> str:
@@ -236,6 +245,21 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         is_allowed, retry_after = await self._check_rate_limit(client_id)
         
         if not is_allowed:
+            # Add CORS headers to rate limit response
+            origin = request.headers.get("origin", "")
+            allowed_origins = ["http://localhost:3000", "http://localhost:3001", "http://localhost:5173"]
+            
+            response_headers = {
+                "Retry-After": str(retry_after),
+                "X-RateLimit-Limit": str(self.requests_per_minute),
+                "X-RateLimit-Remaining": "0",
+                "X-RateLimit-Reset": str(int(time.time() + retry_after))
+            }
+            
+            if origin in allowed_origins:
+                response_headers["Access-Control-Allow-Origin"] = origin
+                response_headers["Access-Control-Allow-Credentials"] = "true"
+            
             return JSONResponse(
                 status_code=429,
                 content={
@@ -245,12 +269,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                         "retry_after": retry_after
                     }
                 },
-                headers={
-                    "Retry-After": str(retry_after),
-                    "X-RateLimit-Limit": str(self.requests_per_minute),
-                    "X-RateLimit-Remaining": "0",
-                    "X-RateLimit-Reset": str(int(time.time() + retry_after))
-                }
+                headers=response_headers
             )
         
         # Process request
