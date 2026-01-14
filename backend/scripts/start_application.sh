@@ -90,6 +90,9 @@ SQS_TICKET_QUEUE_URL=${SQS_TICKET_QUEUE_URL}
 COGNITO_USER_POOL_ID=${COGNITO_USER_POOL_ID}
 COGNITO_APP_CLIENT_ID=${COGNITO_APP_CLIENT_ID}
 COGNITO_REGION=${AWS_REGION}
+
+# CORS Configuration
+CORS_ORIGINS=["http://localhost:3000", "http://localhost:3001", "http://localhost:5173"]
 ENVEOF
 
 chown appuser:appuser /opt/attendance-saas/.env
