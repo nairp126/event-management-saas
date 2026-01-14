@@ -161,7 +161,7 @@ class CognitoJWTValidator:
                 algorithms=[ALGORITHM],
                 options=JWT_OPTIONS,
                 issuer=self.issuer,
-                # audience=self.app_client_id  # Uncomment if needed
+                audience=self.app_client_id
             )
             
             # Validate token use
