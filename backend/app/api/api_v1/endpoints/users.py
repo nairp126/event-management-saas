@@ -8,7 +8,9 @@ and organization membership management.
 import uuid
 from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Path, Body
+from fastapi import APIRouter, Depends, HTTPException, status, Query, Path, Body
 from sqlalchemy.orm import Session
+import logging
 
 from app.core.auth import get_current_user, get_current_admin_user, require_permissions, CurrentUser, auth_manager
 from app.core.exceptions import *
@@ -19,6 +21,9 @@ from app.schemas.user import *
 from app.services.user import UserService
 from app.services.organization import OrganizationService
 from app.schemas.organization import OrganizationUserBulkInvite
+from app.schemas.organization import OrganizationUserBulkInvite
+
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Users"])
 
 
@@ -83,10 +88,31 @@ def get_current_user_profile(
             # Remove None values
             user_data = {k: v for k, v in user_data.items() if v is not None}
             
+            # Check if user exists (possibly inactive/soft-deleted)
+            existing_user = user_service.get_user_by_email(email, include_inactive=True)
+            if existing_user:
+                if not existing_user.is_active:
+                    # Reactivate user
+                    logger.info(f"Reactivating soft-deleted user {email}")
+                    user = user_service.update_user(existing_user.id, {
+                        "is_active": True,
+                        "first_name": given_name,
+                        "last_name": family_name,
+                        "phone_number": phone_number,
+                        "email_verified": email_verified
+                    })
+                    return user
+                else:
+                    # User exists and is active, but get_by_id failed. 
+                    # This implies ID mismatch or race condition.
+                    logger.warning(f"User {email} found by email but fetch by ID {user_id} failed.")
+                    return user_service.get_user_profile(existing_user)
+            
             user = user_service.create_user(user_data)
             return user
 
         except Exception as e:
+            logger.error(f"JIT provisioning failed: {e}", exc_info=True)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"JIT provisioning failed: {str(e)}"

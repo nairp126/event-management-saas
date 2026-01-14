@@ -65,21 +65,24 @@ class UserService(BaseService[User, UserCreate, UserUpdate]):
             self.logger.error(f"Error getting user by Cognito ID {cognito_user_id}: {e}")
             raise DatabaseException("get_user_by_cognito_id", str(e))
     
-    def get_user_by_email(self, email: str) -> Optional[User]:
+    def get_user_by_email(self, email: str, include_inactive: bool = False) -> Optional[User]:
         """
         Get user by email address.
         
         Args:
             email: Email address
+            include_inactive: Whether to include inactive users
             
         Returns:
             Optional[User]: User record or None
         """
         try:
-            return self.db.query(User).filter(
-                User.email == email.lower(),
-                User.is_active == True
-            ).first()
+            query = self.db.query(User).filter(User.email == email.lower())
+            
+            if not include_inactive:
+                query = query.filter(User.is_active == True)
+                
+            return query.first()
         except Exception as e:
             self.logger.error(f"Error getting user by email {email}: {e}")
             raise DatabaseException("get_user_by_email", str(e))
