@@ -53,7 +53,9 @@ class EnvironmentConfig:
 # Environment configurations
 ENVIRONMENTS = {
     "dev": EnvironmentConfig(
-        account="120569617989",
+        account="115795545064",
+        #account="120569617989",
+
         region="ap-south-1",
         ec2_instance_type="t3.small",
         ec2_min_capacity=1,
