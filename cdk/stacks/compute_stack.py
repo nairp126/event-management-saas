@@ -147,6 +147,17 @@ class ComputeStack(cdk.Stack):
             )
         )
 
+        # Grant permissions to EC2 role for Cognito User Pool access
+        if self.user_pool:
+            # Explicitly add policy to role to ensure permissions are effective
+            self.instance_role.add_to_policy(
+                iam.PolicyStatement(
+                    effect=iam.Effect.ALLOW,
+                    actions=[ "cognito-idp:AdminGetUser", "cognito-idp:AdminUpdateUserAttributes", "cognito-idp:DescribeUserPool", "cognito-idp:ListUsers" ],
+                    resources=[self.user_pool.user_pool_arn]
+                )
+            )
+        
         # SES permissions for sending emails (scoped to account)
         self.instance_role.add_to_policy(
             iam.PolicyStatement(
