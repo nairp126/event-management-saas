@@ -10,6 +10,8 @@ $ErrorActionPreference = "Stop"
 # CONFIGURATION - UPDATE THESE VALUES
 # ===========================================
 $AWS_ACCOUNT_ID = "115795545064"
+# $AWS_ACCOUNT_ID = "120569617989"
+
 $AWS_REGION = "ap-south-1"
 $GITHUB_ORG = "nairp126"
 $GITHUB_REPO = "event-management-saas"
