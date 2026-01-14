@@ -362,7 +362,7 @@ auth_manager = AuthManager()
 
 
 def get_current_user(
-    credentials: HTTPAuthorizationCredentials = security
+    credentials: HTTPAuthorizationCredentials = Depends(security)
 ) -> CurrentUser:
     """
     FastAPI dependency to get current authenticated user.
