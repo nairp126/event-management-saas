@@ -213,7 +213,7 @@ class AuthManager:
             AuthenticationException: If authentication fails
         """
         # Validate token
-        token_payload = self.jwt_validator.validate_token(token, "access")
+        token_payload = self.jwt_validator.validate_token(token, "id")
         
         # Create current user from token payload
         current_user = CurrentUser(
