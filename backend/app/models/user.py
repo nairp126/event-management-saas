@@ -150,7 +150,8 @@ class User(BaseModel):
     organization_memberships = relationship(
         "OrganizationUser",
         back_populates="user",
-        cascade="all, delete-orphan"
+        cascade="all, delete-orphan",
+        foreign_keys="OrganizationUser.user_id"
     )
     
     def __repr__(self) -> str:
@@ -255,7 +256,7 @@ class OrganizationUser(BaseModel):
     )
     
     # Relationships
-    user = relationship("User", back_populates="organization_memberships")
+    user = relationship("User", back_populates="organization_memberships", foreign_keys=[user_id])
     organization = relationship("Organization", back_populates="users")
     inviter = relationship("User", foreign_keys=[invited_by])
     

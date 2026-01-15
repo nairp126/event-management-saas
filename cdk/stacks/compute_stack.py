@@ -778,6 +778,18 @@ echo "EC2 instance setup completed successfully"
             export_name=f"{self.env_name}-CodeDeploy-Application",
             description="CodeDeploy application name"
         )
+
+        # ============================================================
+        # SSM Parameters for Lambda/Backend integration
+        # ============================================================
+        
+        # Store ALB DNS in SSM for Lambda to use
+        ssm.StringParameter(
+            self, "ALBDNSParameter",
+            parameter_name=f"/attendance-saas/{self.env_name}/alb/dns",
+            string_value=self.alb.load_balancer_dns_name,
+            description="ALB DNS name for internal API calls"
+        )
         
         cdk.CfnOutput(
             self, "CodeDeployDeploymentGroup",

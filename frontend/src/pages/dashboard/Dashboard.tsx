@@ -31,7 +31,7 @@ const Dashboard: React.FC = () => {
     data: stats,
     isLoading: statsLoading,
     error: statsError,
-  } = useDashboardStats(period);
+  } = useDashboardStats(currentOrganization?.id, period);
 
   // Fetch upcoming events
   const {

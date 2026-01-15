@@ -126,6 +126,9 @@ class Settings(BaseSettings):
     MAX_ATTENDEES_PER_EVENT: int = Field(default=10000, env="MAX_ATTENDEES_PER_EVENT")
     TICKET_EXPIRY_HOURS: int = Field(default=24, env="TICKET_EXPIRY_HOURS")
     
+    # Internal Ops
+    INTERNAL_API_KEY: str = Field(default="change-me-in-prod", env="INTERNAL_API_KEY")
+    
     class Config:
         extra = "allow"
         # Try multiple .env locations: production path first, then relative for local dev

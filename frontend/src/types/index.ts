@@ -515,6 +515,8 @@ export interface EventFilters {
   created_by?: string;
   has_capacity?: boolean;
   is_public?: boolean;
+  is_virtual?: boolean;
+  upcoming_only?: boolean;
 }
 
 export interface AttendeeFilters {

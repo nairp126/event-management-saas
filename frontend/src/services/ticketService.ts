@@ -61,138 +61,138 @@ class TicketService {
   private readonly basePath = "/tickets";
 
   async generateTicket(data: TicketCreate): Promise<Ticket> {
-    const response = await apiClient.post<Ticket>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/generate`,
       data
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to generate ticket");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to generate ticket");
     }
-    return response.data;
+    return response as Ticket;
   }
 
   async getTicket(ticketId: string): Promise<Ticket> {
-    const response = await apiClient.get<Ticket>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/${ticketId}`
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch ticket");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch ticket");
     }
-    return response.data;
+    return response as Ticket;
   }
 
   async bulkGenerateTickets(
     request: BulkTicketRequest
   ): Promise<{ successful: number; failed: number; tickets: Ticket[] }> {
-    const response = await apiClient.post<any>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/bulk-generate`,
       request
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to generate tickets in bulk");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to generate tickets in bulk");
     }
-    return response.data;
+    return response as { successful: number; failed: number; tickets: Ticket[] };
   }
 
   async validateTicket(qrData: string): Promise<TicketValidationResult> {
-    const response = await apiClient.post<TicketValidationResult>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/validate`,
       { qr_data: qrData }
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to validate ticket");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to validate ticket");
     }
-    return response.data;
+    return response as TicketValidationResult;
   }
 
   async deactivateTicket(
     ticketId: string,
     reason: string
   ): Promise<Ticket> {
-    const response = await apiClient.post<Ticket>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/${ticketId}/deactivate`,
       { reason }
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to deactivate ticket");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to deactivate ticket");
     }
-    return response.data;
+    return response as Ticket;
   }
 
   async getEventTickets(
     eventId: string,
     params?: { status?: string; skip?: number; limit?: number }
   ): Promise<PaginatedResponse<Ticket>> {
-    const response = await apiClient.get<PaginatedResponse<Ticket>>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/event/${eventId}`,
       { params }
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch event tickets");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch event tickets");
     }
-    return response.data;
+    return response as PaginatedResponse<Ticket>;
   }
 
   async getEventTicketStats(eventId: string): Promise<TicketStats> {
-    const response = await apiClient.get<TicketStats>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/event/${eventId}/stats`
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch ticket stats");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch ticket stats");
     }
-    return response.data;
+    return response as TicketStats;
   }
 
   async generateQRCode(
     ticketId: string,
     options?: QRCodeRequest
   ): Promise<{ qr_code_url: string; qr_code_data: string }> {
-    const response = await apiClient.post<any>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/${ticketId}/qr`,
       options || {}
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to generate QR code");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to generate QR code");
     }
-    return response.data;
+    return response as { qr_code_url: string; qr_code_data: string };
   }
 
   async deliverTickets(
     request: TicketDeliveryRequest
   ): Promise<{ delivered: number; failed: number; delivery_id: string }> {
-    const response = await apiClient.post<any>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/deliver`,
       request
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to deliver tickets");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to deliver tickets");
     }
-    return response.data;
+    return response as { delivered: number; failed: number; delivery_id: string };
   }
 
   async getTemplates(
     organizationId: string
   ): Promise<TicketTemplate[]> {
-    const response = await apiClient.get<TicketTemplate[]>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/templates/${organizationId}`
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch ticket templates");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch ticket templates");
     }
-    return response.data;
+    return response as TicketTemplate[];
   }
 
   async createTemplate(
     data: Omit<TicketTemplate, "id">
   ): Promise<TicketTemplate> {
-    const response = await apiClient.post<TicketTemplate>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/templates`,
       data
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to create ticket template");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to create ticket template");
     }
-    return response.data;
+    return response as TicketTemplate;
   }
 
   async exportTickets(
@@ -207,13 +207,13 @@ class TicketService {
 
   async getTicketByAttendee(attendeeId: string): Promise<Ticket | null> {
     try {
-      const response = await apiClient.get<Ticket>(
+      const response = (await apiClient.get<any>(
         `${this.basePath}/attendee/${attendeeId}`
-      );
-      if (!response.success || !response.data) {
+      )) as any;
+      if (response?.detail) {
         return null;
       }
-      return response.data;
+      return response as Ticket;
     } catch {
       return null;
     }

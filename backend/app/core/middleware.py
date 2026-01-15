@@ -42,25 +42,45 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         request_id = str(uuid.uuid4())
         request_id_contextvar.set(request_id)
         
+        # DEBUG: Log dispatch start
+        print(f"DEBUG: Middleware Dispatch Start: {request.method} {request.url}", flush=True)
+        
         # Start timing
         start_time = time.time()
         
-        # Extract request information
-        client_ip = self._get_client_ip(request)
-        user_agent = request.headers.get("user-agent", "")
+        # Log request start - wrap ALL header access in try-catch to prevent crashes
+        client_ip = "unknown"
+        user_agent = ""
+        log_headers = {}
         
-        # Log request start
-        self.logger.info(
-            "Request started",
-            extra={
-                "request_id": request_id,
-                "method": request.method,
-                "url": str(request.url),
-                "client_ip": client_ip,
-                "user_agent": user_agent,
-                "headers": dict(request.headers) if settings.DEBUG else None
-            }
-        )
+        try:
+            # Extract request information (can crash on malformed headers)
+            client_ip = self._get_client_ip(request)
+            user_agent = request.headers.get("user-agent", "")
+            
+            # Prepare headers for logging (truncate sensitive/large headers)
+            if settings.DEBUG:
+                for k, v in request.headers.items():
+                    if k.lower() in ["authorization", "cookie"] and len(v) > 100:
+                        log_headers[k] = v[:100] + "..."
+                    else:
+                        log_headers[k] = v
+
+            # Log request start
+            self.logger.info(
+                "Request started",
+                extra={
+                    "request_id": request_id,
+                    "method": request.method,
+                    "url": str(request.url),
+                    "client_ip": client_ip,
+                    "user_agent": user_agent,
+                    "headers": log_headers
+                }
+            )
+        except Exception as e:
+            # Fallback logging if something goes wrong, ensuring request doesn't fail
+            print(f"Error logging request start: {e}")
         
         try:
             # Process request
@@ -93,6 +113,10 @@ class LoggingMiddleware(BaseHTTPMiddleware):
             process_time = time.time() - start_time
             
             # Log error
+            print(f"DEBUG: Middleware Exception Caught: {str(e)}", flush=True)
+            import traceback
+            traceback.print_exc()
+            
             self.logger.error(
                 "Request failed",
                 extra={
@@ -111,8 +135,8 @@ class LoggingMiddleware(BaseHTTPMiddleware):
             cors_headers = {"X-Request-ID": request_id}
             
             # Add CORS headers if origin is allowed
-            allowed_origins = ["http://localhost:3000", "http://localhost:3001", "http://localhost:5173"]
-            if origin in allowed_origins:
+            # Add CORS headers if origin is allowed
+            if origin and (origin in settings.CORS_ORIGINS or "*" in settings.CORS_ORIGINS):
                 cors_headers["Access-Control-Allow-Origin"] = origin
                 cors_headers["Access-Control-Allow-Credentials"] = "true"
             
@@ -256,7 +280,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 "X-RateLimit-Reset": str(int(time.time() + retry_after))
             }
             
-            if origin in allowed_origins:
+            # Add CORS headers if origin is allowed
+            if origin and (origin in settings.CORS_ORIGINS or "*" in settings.CORS_ORIGINS):
                 response_headers["Access-Control-Allow-Origin"] = origin
                 response_headers["Access-Control-Allow-Credentials"] = "true"
             

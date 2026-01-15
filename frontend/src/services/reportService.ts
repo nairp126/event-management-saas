@@ -94,67 +94,67 @@ class ReportService {
     organizationId: string,
     period: "today" | "week" | "month" | "quarter" | "year" = "month"
   ): Promise<DashboardAnalytics> {
-    const response = await apiClient.get<DashboardAnalytics>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/dashboard/${organizationId}`,
       { params: { period } }
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch dashboard analytics");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch dashboard analytics");
     }
-    return response.data;
+    return response as DashboardAnalytics;
   }
 
   async getAnalytics(request: AnalyticsRequest): Promise<AnalyticsResponse> {
-    const response = await apiClient.post<AnalyticsResponse>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/analytics`,
       request
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch analytics");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch analytics");
     }
-    return response.data;
+    return response as AnalyticsResponse;
   }
 
   async generateEventAttendanceReport(
     eventId: string,
     request: ReportGenerationRequest
   ): Promise<{ report_id: string }> {
-    const response = await apiClient.post<any>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/events/${eventId}/attendance`,
       request
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to generate attendance report");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to generate attendance report");
     }
-    return response.data;
+    return response as { report_id: string };
   }
 
   async generateEventRegistrationReport(
     eventId: string,
     request: ReportGenerationRequest & { status_filter?: string }
   ): Promise<{ report_id: string }> {
-    const response = await apiClient.post<any>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/events/${eventId}/registration`,
       request
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to generate registration report");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to generate registration report");
     }
-    return response.data;
+    return response as { report_id: string };
   }
 
   async generateEventSummaryReport(
     eventId: string,
     format: ReportFormat = "pdf"
   ): Promise<{ report_id: string }> {
-    const response = await apiClient.post<any>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/events/${eventId}/summary`,
       { format }
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to generate event summary report");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to generate event summary report");
     }
-    return response.data;
+    return response as { report_id: string };
   }
 
   async generateOrganizationEventsReport(
@@ -165,57 +165,57 @@ class ReportService {
       format?: ReportFormat;
     }
   ): Promise<{ report_id: string }> {
-    const response = await apiClient.post<any>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/organizations/${organizationId}/events`,
       params
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to generate organization events report");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to generate organization events report");
     }
-    return response.data;
+    return response as { report_id: string };
   }
 
   async generateCustomReport(
     request: CustomReportRequest
   ): Promise<{ report_id: string }> {
-    const response = await apiClient.post<any>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/custom`,
       request
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to generate custom report");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to generate custom report");
     }
-    return response.data;
+    return response as { report_id: string };
   }
 
   async getReportStatus(reportId: string): Promise<Report> {
-    const response = await apiClient.get<Report>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/${reportId}/status`
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch report status");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch report status");
     }
-    return response.data;
+    return response as Report;
   }
 
   async listReports(
     organizationId: string,
     params?: { type?: ReportType; skip?: number; limit?: number }
   ): Promise<{ items: Report[]; total: number }> {
-    const response = await apiClient.get<any>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/organization/${organizationId}`,
       { params }
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to list reports");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to list reports");
     }
-    return response.data;
+    return response as { items: Report[]; total: number };
   }
 
   async deleteReport(reportId: string): Promise<void> {
-    const response = await apiClient.delete(`${this.basePath}/${reportId}`);
-    if (!response.success) {
-      throw new Error("Failed to delete report");
+    const response = (await apiClient.delete(`${this.basePath}/${reportId}`)) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to delete report");
     }
   }
 
@@ -235,17 +235,17 @@ class ReportService {
     recipientEmails: string[],
     customMessage?: string
   ): Promise<{ sent: boolean }> {
-    const response = await apiClient.post<any>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/${reportId}/email`,
       {
         recipient_emails: recipientEmails,
         custom_message: customMessage,
       }
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to email report");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to email report");
     }
-    return response.data;
+    return response as { sent: boolean };
   }
 
   async scheduleReport(config: {
@@ -255,14 +255,14 @@ class ReportService {
     recipients: string[];
     format: ReportFormat;
   }): Promise<{ schedule_id: string }> {
-    const response = await apiClient.post<any>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/schedule`,
       config
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to schedule report");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to schedule report");
     }
-    return response.data;
+    return response as { schedule_id: string };
   }
 }
 

@@ -46,69 +46,69 @@ class OrganizationService {
   private readonly basePath = "/organizations";
 
   async getOrganization(organizationId: string): Promise<Organization> {
-    const response = await apiClient.get<Organization>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/${organizationId}`
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch organization");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch organization");
     }
-    return response.data;
+    return response as Organization;
   }
 
   async updateOrganization(
     organizationId: string,
     data: Partial<Organization>
   ): Promise<Organization> {
-    const response = await apiClient.patch<Organization>(
+    const response = (await apiClient.patch<any>(
       `${this.basePath}/${organizationId}`,
       data
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to update organization");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to update organization");
     }
-    return response.data;
+    return response as Organization;
   }
 
   async getOrganizationUsers(
     organizationId: string,
     params?: SearchParams & { role?: string; status?: string }
   ): Promise<PaginatedResponse<OrganizationUser>> {
-    const response = await apiClient.get<PaginatedResponse<OrganizationUser>>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/${organizationId}/users`,
       { params }
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch organization users");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch organization users");
     }
-    return response.data;
+    return response as PaginatedResponse<OrganizationUser>;
   }
 
   async addUserToOrganization(
     organizationId: string,
     data: UserInvitation
   ): Promise<OrganizationUser> {
-    const response = await apiClient.post<OrganizationUser>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/${organizationId}/users`,
       data
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to add user to organization");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to add user to organization");
     }
-    return response.data;
+    return response as OrganizationUser;
   }
 
   async inviteUser(
     organizationId: string,
     data: UserInvitation
   ): Promise<{ success: boolean; message: string }> {
-    const response = await apiClient.post<any>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/${organizationId}/invite`,
       data
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to invite user");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to invite user");
     }
-    return response.data;
+    return response as any;
   }
 
   async bulkInviteUsers(
@@ -116,14 +116,14 @@ class OrganizationService {
     users: UserInvitation[],
     sendEmail: boolean = true
   ): Promise<BulkInviteResult> {
-    const response = await apiClient.post<BulkInviteResult>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/${organizationId}/bulk-invite`,
       { users, send_email: sendEmail }
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to send bulk invitations");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to send bulk invitations");
     }
-    return response.data;
+    return response as BulkInviteResult;
   }
 
   async updateUserRole(
@@ -131,87 +131,87 @@ class OrganizationService {
     userId: string,
     data: { role: string; permissions?: string[] }
   ): Promise<OrganizationUser> {
-    const response = await apiClient.patch<OrganizationUser>(
+    const response = (await apiClient.patch<any>(
       `${this.basePath}/${organizationId}/users/${userId}`,
       data
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to update user role");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to update user role");
     }
-    return response.data;
+    return response as OrganizationUser;
   }
 
   async removeUserFromOrganization(
     organizationId: string,
     userId: string
   ): Promise<void> {
-    const response = await apiClient.delete(
+    const response = (await apiClient.delete(
       `${this.basePath}/${organizationId}/users/${userId}`
-    );
-    if (!response.success) {
-      throw new Error("Failed to remove user from organization");
+    )) as any;
+    if (response?.detail) {
+       throw new Error(response.detail || "Failed to remove user from organization");
     }
   }
 
   async getOrganizationStats(organizationId: string): Promise<OrganizationStats> {
-    const response = await apiClient.get<OrganizationStats>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/${organizationId}/stats`
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch organization stats");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch organization stats");
     }
-    return response.data;
+    return response as OrganizationStats;
   }
 
   async getOrganizationSettings(
     organizationId: string
   ): Promise<OrganizationSettings> {
-    const response = await apiClient.get<OrganizationSettings>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/${organizationId}/settings`
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch organization settings");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch organization settings");
     }
-    return response.data;
+    return response as OrganizationSettings;
   }
 
   async updateOrganizationSettings(
     organizationId: string,
     settings: Partial<OrganizationSettings>
   ): Promise<OrganizationSettings> {
-    const response = await apiClient.patch<OrganizationSettings>(
+    const response = (await apiClient.patch<any>(
       `${this.basePath}/${organizationId}/settings`,
       settings
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to update organization settings");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to update organization settings");
     }
-    return response.data;
+    return response as OrganizationSettings;
   }
 
   async getInvitations(
     organizationId: string,
     params?: { status?: string }
   ): Promise<PaginatedResponse<any>> {
-    const response = await apiClient.get<PaginatedResponse<any>>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/${organizationId}/invitations`,
       { params }
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch invitations");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch invitations");
     }
-    return response.data;
+    return response as PaginatedResponse<any>;
   }
 
   async cancelInvitation(
     organizationId: string,
     invitationId: string
   ): Promise<void> {
-    const response = await apiClient.delete(
+    const response = (await apiClient.delete(
       `${this.basePath}/${organizationId}/invitations/${invitationId}`
-    );
-    if (!response.success) {
-      throw new Error("Failed to cancel invitation");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to cancel invitation");
     }
   }
 
@@ -219,11 +219,11 @@ class OrganizationService {
     organizationId: string,
     invitationId: string
   ): Promise<void> {
-    const response = await apiClient.post(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/${organizationId}/invitations/${invitationId}/resend`
-    );
-    if (!response.success) {
-      throw new Error("Failed to resend invitation");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to resend invitation");
     }
   }
 }

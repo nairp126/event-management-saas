@@ -57,6 +57,11 @@ echo "  DATABASE_PASSWORD: [HIDDEN - length: ${#DATABASE_PASSWORD}]"
 # Get AWS account ID
 AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query "Account" --output text --region ${AWS_REGION} 2>/dev/null || echo "")
 
+# Fetch INTERNAL_API_KEY from Secrets Manager
+echo "Fetching internal API key..."
+INTERNAL_API_KEY=$(aws secretsmanager get-secret-value --secret-id "/attendance-saas/${ENV_NAME}/internal-api-key" --query "SecretString" --output text --region ${AWS_REGION} 2>/dev/null || echo "")
+echo "  INTERNAL_API_KEY: [HIDDEN - length: ${#INTERNAL_API_KEY}]"
+
 # Write environment file
 echo ""
 echo "=== Creating .env file ==="
@@ -93,6 +98,9 @@ COGNITO_REGION=${AWS_REGION}
 
 # CORS Configuration
 CORS_ORIGINS=["http://localhost:3000", "http://localhost:3001", "http://localhost:5173"]
+
+# Internal API Configuration (for Lambda-to-Backend communication)
+INTERNAL_API_KEY=${INTERNAL_API_KEY}
 ENVEOF
 
 chown appuser:appuser /opt/attendance-saas/.env

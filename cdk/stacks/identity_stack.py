@@ -23,6 +23,8 @@ from aws_cdk import (
     aws_cognito as cognito,
     aws_iam as iam,
     aws_ssm as ssm,
+    aws_lambda as lambda_,
+    aws_secretsmanager as secretsmanager,
 )
 from constructs import Construct
 
@@ -35,6 +37,9 @@ class IdentityStack(cdk.Stack):
 
         self.env_name = env_name
         self.env_config = env_config
+
+        # Create Lambda Triggers
+        self._create_lambda_triggers()
 
         # Create User Pool
         self._create_user_pool()
@@ -50,6 +55,57 @@ class IdentityStack(cdk.Stack):
 
         # Export values
         self._create_exports()
+
+    def _create_lambda_triggers(self) -> None:
+        """Create Lambda triggers for Cognito."""
+        
+        # Create INTERNAL_API_KEY secret
+        self.internal_api_key_secret = secretsmanager.Secret(
+            self, "InternalApiKeySecret",
+            secret_name=f"/attendance-saas/{self.env_name}/internal-api-key",
+            description="Internal API key for Lambda-to-Backend communication",
+            generate_secret_string=secretsmanager.SecretStringGenerator(
+                exclude_punctuation=True,
+                include_space=False,
+                password_length=32
+            )
+        )
+        
+        # Post Confirmation Lambda
+        # Note: Lambda fetches ALB_DNS from SSM at runtime to avoid circular dependency
+        self.post_confirmation_lambda = lambda_.Function(
+            self, "PostConfirmationLambda",
+            runtime=lambda_.Runtime.PYTHON_3_9,
+            handler="index.handler",
+            code=lambda_.Code.from_asset("lambda/post_confirmation"),
+            timeout=cdk.Duration.seconds(30),
+            environment={
+                "ALB_DNS_SSM_PATH": f"/attendance-saas/{self.env_name}/alb/dns",
+                "INTERNAL_API_KEY_SECRET_ARN": self.internal_api_key_secret.secret_arn,
+                "PROTOCOL": "http",
+                "AWS_REGION_OVERRIDE": self.region  # For SSM lookup
+            }
+        )
+        
+        # Grant Lambda permission to read the secret
+        self.internal_api_key_secret.grant_read(self.post_confirmation_lambda)
+        
+        # Grant Lambda permission to read SSM parameter (for ALB DNS lookup)
+        self.post_confirmation_lambda.add_to_role_policy(
+            iam.PolicyStatement(
+                effect=iam.Effect.ALLOW,
+                actions=["ssm:GetParameter"],
+                resources=[f"arn:aws:ssm:{self.region}:{self.account}:parameter/attendance-saas/{self.env_name}/alb/dns"]
+            )
+        )
+        
+        # Store secret ARN in SSM for backend (start_application.sh)
+        ssm.StringParameter(
+            self, "InternalApiKeySecretArn",
+            parameter_name=f"/attendance-saas/{self.env_name}/internal-api-key-arn",
+            string_value=self.internal_api_key_secret.secret_arn,
+            description="ARN of the internal API key secret"
+        )
 
     def _create_user_pool(self) -> None:
         """Create Cognito User Pool with custom configuration."""
@@ -146,7 +202,7 @@ class IdentityStack(cdk.Stack):
             # Lambda triggers (if needed for custom logic)
             lambda_triggers=cognito.UserPoolTriggers(
                 # pre_sign_up=pre_signup_lambda,  # Uncomment when lambda is created
-                # post_confirmation=post_confirmation_lambda  # Uncomment when lambda is created
+                post_confirmation=self.post_confirmation_lambda
             ),
 
             # Device tracking

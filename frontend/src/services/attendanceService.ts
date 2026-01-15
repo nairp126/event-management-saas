@@ -71,107 +71,107 @@ class AttendanceService {
   private readonly basePath = "/attendance";
 
   async checkIn(data: CheckInData): Promise<AttendanceRecord> {
-    const response = await apiClient.post<AttendanceRecord>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/check-in`,
       data
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to check in attendee");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to check in attendee");
     }
-    return response.data;
+    return response as AttendanceRecord;
   }
 
   async checkOut(data: CheckOutData): Promise<AttendanceRecord> {
-    const response = await apiClient.post<AttendanceRecord>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/check-out`,
       data
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to check out attendee");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to check out attendee");
     }
-    return response.data;
+    return response as AttendanceRecord;
   }
 
   async bulkCheckIn(
     data: BulkCheckInData
   ): Promise<{ successful_count: number; failed_count: number; results: any[] }> {
-    const response = await apiClient.post<any>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/bulk-check-in`,
       data
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to perform bulk check-in");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to perform bulk check-in");
     }
-    return response.data;
+    return response as { successful_count: number; failed_count: number; results: any[] };
   }
 
   async bulkCheckOut(
     data: BulkCheckOutData
   ): Promise<{ successful_count: number; failed_count: number; results: any[] }> {
-    const response = await apiClient.post<any>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/bulk-check-out`,
       data
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to perform bulk check-out");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to perform bulk check-out");
     }
-    return response.data;
+    return response as { successful_count: number; failed_count: number; results: any[] };
   }
 
   async getAttendanceStats(eventId: string): Promise<AttendanceStats> {
-    const response = await apiClient.get<AttendanceStats>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/stats/${eventId}`
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch attendance stats");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch attendance stats");
     }
-    return response.data;
+    return response as AttendanceStats;
   }
 
   async getAttendanceBreakdown(eventId: string): Promise<AttendanceBreakdown> {
-    const response = await apiClient.get<AttendanceBreakdown>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/breakdown/${eventId}`
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch attendance breakdown");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch attendance breakdown");
     }
-    return response.data;
+    return response as AttendanceBreakdown;
   }
 
   async getRealTimeAttendance(eventId: string): Promise<RealTimeAttendance> {
-    const response = await apiClient.get<RealTimeAttendance>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/realtime/${eventId}`
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch real-time attendance");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch real-time attendance");
     }
-    return response.data;
+    return response as RealTimeAttendance;
   }
 
   async getAttendanceRecords(
     eventId: string,
     params?: { status?: string; skip?: number; limit?: number }
   ): Promise<PaginatedResponse<AttendanceRecord>> {
-    const response = await apiClient.get<PaginatedResponse<AttendanceRecord>>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/records/${eventId}`,
       { params }
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch attendance records");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch attendance records");
     }
-    return response.data;
+    return response as PaginatedResponse<AttendanceRecord>;
   }
 
   async getAttendeeHistory(
     attendeeId: string
   ): Promise<AttendanceRecord[]> {
-    const response = await apiClient.get<AttendanceRecord[]>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/history/${attendeeId}`
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch attendee history");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch attendee history");
     }
-    return response.data;
+    return response as AttendanceRecord[];
   }
 
   async validateTicketForCheckin(
@@ -183,39 +183,39 @@ class AttendanceService {
     message: string;
     already_checked_in?: boolean;
   }> {
-    const response = await apiClient.post<any>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/validate`,
       { qr_data: qrData }
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to validate ticket");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to validate ticket");
     }
-    return response.data;
+    return response as any;
   }
 
   async generateAttendanceReport(
     request: AttendanceReportRequest
   ): Promise<{ report_id: string; status: string }> {
-    const response = await apiClient.post<any>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/reports/generate`,
       request
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to generate attendance report");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to generate attendance report");
     }
-    return response.data;
+    return response as { report_id: string; status: string };
   }
 
   async getReportStatus(
     reportId: string
   ): Promise<{ status: string; download_url?: string; error?: string }> {
-    const response = await apiClient.get<any>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/reports/${reportId}/status`
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch report status");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch report status");
     }
-    return response.data;
+    return response as { status: string; download_url?: string; error?: string };
   }
 }
 

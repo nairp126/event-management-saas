@@ -169,7 +169,11 @@ class CognitoJWTValidator:
                 raise AuthenticationException(f"Invalid token type. Expected {token_type}")
             
             # Create token payload model
-            token_payload = TokenPayload(**payload)
+            try:
+                token_payload = TokenPayload(**payload)
+            except Exception as e:
+                logger.error(f"Token payload validation failed: {e}")
+                raise AuthenticationException("Invalid token structure")
             
             logger.debug(f"Token validated successfully for user {token_payload.sub}")
             return token_payload
@@ -179,6 +183,8 @@ class CognitoJWTValidator:
         except jwt.InvalidTokenError as e:
             logger.error(f"Invalid token: {e}")
             raise AuthenticationException("Invalid token")
+        except AuthenticationException:
+            raise
         except Exception as e:
             logger.error(f"Token validation error: {e}")
             raise AuthenticationException("Authentication failed")
@@ -252,45 +258,75 @@ class AuthManager:
         
         # Base permissions for all authenticated users
         permissions.extend([
-            "read:profile",
-            "update:profile",
-            "read:events",
-            "read:attendance"
+            # Profile
+            "read:profile", "update:profile",
+            
+            # Events (colon naming)
+            "events:read", "read:events",
+            
+            # Attendees (mixed naming)
+            "read:attendance", "attendee.read", "attendee.stats.read", "attendees:read",
+            
+            # Legacy/Other
+            "scan:tickets", "tickets:scan"
         ])
         
         # Role-based permissions
-        if user.user_role in ["admin", "owner"]:
+        if user.user_role in ["admin", "owner", "super_admin"]:
             permissions.extend([
-                "create:events",
-                "update:events",
-                "delete:events",
+                # Events
+                "create:events", "update:events", "delete:events",
+                "events:create", "events:update", "events:delete",
+                
+                # Attendees
                 "manage:attendees",
-                "view:reports",
-                "manage:tickets",
-                "manage:users"
+                "attendee.create", "attendee.update", "attendee.delete", 
+                "attendee.bulk_create", "attendee.import", 
+                "attendee.approve", "attendee.reject", "attendee.waitlist",
+                "attendee.export", "attendee.communicate",
+                "attendees:create", "attendees:update", "attendees:delete",
+                
+                # Reports
+                "view:reports", "view:system_metrics",
+                "reports:read", "reports:create", "reports:delete", "reports:share", "reports:schedule",
+                
+                # Tickets
+                "manage:tickets", "tickets:create", "tickets:update", "tickets:delete",
+                
+                # Users/Org
+                "manage:users", "manage:organizations", "manage:system_settings",
+                "organization.update", "organization.delete",
+                "organization.users.read", "organization.users.create", 
+                "organization.users.update", "organization.users.delete",
+                "organization.users.invite", 
+                "organization.stats.read", "organization.settings.read", "organization.settings.update"
             ])
         
         if user.user_role == "manager":
             permissions.extend([
-                "create:events",
-                "update:events",
+                # Events
+                "create:events", "update:events",
+                "events:create", "events:update",
+                
+                # Attendees
                 "manage:attendees",
+                "attendee.create", "attendee.update", "attendee.delete",
+                "attendee.approve", "attendee.reject", "attendee.waitlist",
+                "attendees:create", "attendees:update", "attendees:delete",
+                
+                # Reports
                 "view:reports",
+                "reports:read", "reports:create", "reports:share",
+                
+                # Tickets
                 "manage:tickets"
             ])
         
         if user.user_role == "staff":
             permissions.extend([
                 "manage:attendees",
-                "scan:tickets"
-            ])
-        
-        # Super admin permissions
-        if user.is_super_admin:
-            permissions.extend([
-                "manage:organizations",
-                "view:system_metrics",
-                "manage:system_settings"
+                "attendee.read", "attendee.check_in", 
+                "scan:tickets", "tickets:scan"
             ])
         
         return list(set(permissions))  # Remove duplicates
@@ -439,6 +475,29 @@ def get_current_super_admin_user(
             detail="Super admin access required"
         )
     return current_user
+
+
+    return current_user
+
+
+class PermissionChecker:
+    """
+    FastAPI dependency for permission-based authorization.
+    Replaces incorrect usage of require_permissions decorator in Depends().
+    """
+    def __init__(self, required_permissions: List[str]):
+        self.required_permissions = required_permissions
+
+    def __call__(self, current_user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
+        print(f"DEBUG: PermissionChecker called for {self.required_permissions} with user {current_user.id}", flush=True)
+        missing_permissions = set(self.required_permissions) - set(current_user.permissions)
+        if missing_permissions:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Missing required permissions: {list(missing_permissions)}"
+            )
+        print(f"DEBUG: PermissionChecker success for user {current_user.id}", flush=True)
+        return current_user
 
 
 def require_permissions(required_permissions: List[str]):

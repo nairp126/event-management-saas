@@ -7,10 +7,10 @@ attendee registration, and event analytics.
 
 import uuid
 from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, Depends, HTTPException, status, Query, Path, Body, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, Query, status as http_status, Path, Body, BackgroundTasks
 from sqlalchemy.orm import Session
 
-from app.core.auth import get_current_user, require_permissions, CurrentUser
+from app.core.auth import get_current_user, require_permissions, PermissionChecker, CurrentUser
 from app.core.exceptions import *
 from app.db.session import get_db
 from app.models.event import Event, EventStatus, EventType
@@ -18,12 +18,12 @@ from app.schemas.event import *
 from app.schemas.user import SuccessResponse, CreatedResponse, UpdatedResponse, DeletedResponse, BulkOperationResponse
 from app.services.event import EventService, AttendeeService
 
-router = APIRouter(prefix="/events", tags=["Events"])
+router = APIRouter()
 
 
 @router.get("/", response_model=PaginatedEvents)
 def get_events(
-    current_user: CurrentUser = Depends(require_permissions(["events:read"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["events:read"])),
     db: Session = Depends(get_db),
     page: int = Query(1, ge=1, description="Page number"),
     size: int = Query(20, ge=1, le=100, description="Page size"),
@@ -39,33 +39,58 @@ def get_events(
     
     Requires: events:read permission
     """
-    if not current_user.tenant_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Tenant access required"
+    print(f"DEBUG: Entering get_events page={page} size={size}", flush=True)
+    try:
+        if not current_user.tenant_id:
+            raise HTTPException(
+                status_code=http_status.HTTP_403_FORBIDDEN,
+                detail="Tenant access required"
+            )
+    
+        try:
+            tenant_uuid = uuid.UUID(current_user.tenant_id)
+        except ValueError:
+            raise HTTPException(
+                status_code=http_status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid tenant ID format: {current_user.tenant_id}"
+            )
+            
+        creator_uuid = None
+        if my_events_only:
+            try:
+                creator_uuid = uuid.UUID(current_user.id)
+            except ValueError:
+                raise HTTPException(
+                    status_code=http_status.HTTP_400_BAD_REQUEST,
+                    detail=f"Invalid user ID format: {current_user.id}"
+                )
+        
+        event_service = EventService(db)
+        events = event_service.get_events(
+            tenant_id=tenant_uuid,
+            page=page,
+            size=size,
+            search=search,
+            status=status,
+            event_type=event_type,
+            is_virtual=is_virtual,
+            upcoming_only=upcoming_only,
+            created_by=creator_uuid
         )
-    
-    event_service = EventService(db)
-    events =  event_service.get_events(
-        tenant_id=uuid.UUID(current_user.tenant_id),
-        page=page,
-        size=size,
-        search=search,
-        status=status,
-        event_type=event_type,
-        is_virtual=is_virtual,
-        upcoming_only=upcoming_only,
-        created_by=uuid.UUID(current_user.id) if my_events_only else None
-    )
-    
-    return events
+        
+        return events
 
+    except Exception as e:
+        print(f"DEBUG: Error in get_events: {str(e)}", flush=True)
+        import traceback
+        traceback.print_exc()
+        raise e
 
 @router.post("/", response_model=CreatedResponse)
 def create_event(
     background_tasks: BackgroundTasks,
     event_create: EventCreate,
-    current_user: CurrentUser = Depends(require_permissions(["events:create"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["events:create"])),
     db: Session = Depends(get_db)
 ) -> CreatedResponse:
     """
@@ -75,7 +100,7 @@ def create_event(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
@@ -88,7 +113,7 @@ def create_event(
     
     if not can_create:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail=reason
         )
     
@@ -113,7 +138,7 @@ def create_event(
 @router.post("/quick", response_model=CreatedResponse)
 def quick_create_event(
     quick_event: QuickEventCreate,
-    current_user: CurrentUser = Depends(require_permissions(["events:create"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["events:create"])),
     db: Session = Depends(get_db)
 ) -> CreatedResponse:
     """
@@ -123,7 +148,7 @@ def quick_create_event(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
@@ -136,7 +161,7 @@ def quick_create_event(
     
     if not can_create:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail=reason
         )
     
@@ -167,7 +192,7 @@ def quick_create_event(
 @router.get("/{event_id}", response_model=EventResponse)
 def get_event(
     event_id: uuid.UUID = Path(..., description="Event ID"),
-    current_user: CurrentUser = Depends(require_permissions(["events:read"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["events:read"])),
     db: Session = Depends(get_db)
 ) -> EventResponse:
     """
@@ -177,7 +202,7 @@ def get_event(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
@@ -189,7 +214,7 @@ def get_event(
     
     if not event:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
+            status_code=http_status.HTTP_404_NOT_FOUND,
             detail="Event not found"
         )
     
@@ -202,7 +227,7 @@ def update_event(
     event_id: uuid.UUID = Path(..., description="Event ID"),
     event_update: EventUpdate = Body(..., description="Event update data"),
     
-    current_user: CurrentUser = Depends(require_permissions(["events:update"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["events:update"])),
     db: Session = Depends(get_db)
 ) -> EventResponse:
     """
@@ -212,7 +237,7 @@ def update_event(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
@@ -226,7 +251,7 @@ def update_event(
     
     if not existing_event:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
+            status_code=http_status.HTTP_404_NOT_FOUND,
             detail="Event not found"
         )
     
@@ -234,7 +259,7 @@ def update_event(
     can_update, reason =  event_service.can_update_event(event_id)
     if not can_update:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=http_status.HTTP_400_BAD_REQUEST,
             detail=reason
         )
     
@@ -268,7 +293,7 @@ def delete_event(
     background_tasks: BackgroundTasks,
     event_id: uuid.UUID = Path(..., description="Event ID"),
 
-    current_user: CurrentUser = Depends(require_permissions(["events:delete"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["events:delete"])),
     db: Session = Depends(get_db)
 ) -> DeletedResponse:
     """
@@ -278,7 +303,7 @@ def delete_event(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
@@ -292,7 +317,7 @@ def delete_event(
     
     if not can_delete:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=http_status.HTTP_400_BAD_REQUEST,
             detail=reason
         )
     
@@ -318,7 +343,7 @@ def delete_event(
 def duplicate_event(
     event_id: uuid.UUID = Path(..., description="Event ID to duplicate"),
     duplicate_data: EventDuplicate = Body(..., description="Duplication settings"),
-    current_user: CurrentUser = Depends(require_permissions(["events:create"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["events:create"])),
     db: Session = Depends(get_db)
 ) -> CreatedResponse:
     """
@@ -328,7 +353,7 @@ def duplicate_event(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
@@ -341,7 +366,7 @@ def duplicate_event(
     
     if not can_create:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail=reason
         )
     
@@ -364,7 +389,7 @@ def publish_event(
     background_tasks: BackgroundTasks,
     event_id: uuid.UUID = Path(..., description="Event ID"),
     
-    current_user: CurrentUser = Depends(require_permissions(["events:update"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["events:update"])),
     db: Session = Depends(get_db)
 ) -> UpdatedResponse:
     """
@@ -374,7 +399,7 @@ def publish_event(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
@@ -387,7 +412,7 @@ def publish_event(
     
     if not can_publish:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=http_status.HTTP_400_BAD_REQUEST,
             detail=reason
         )
     
@@ -411,7 +436,7 @@ def cancel_event(
     event_id: uuid.UUID = Path(..., description="Event ID"),
     cancellation_reason: str = Body(..., embed=True, description="Reason for cancellation"),
 
-    current_user: CurrentUser = Depends(require_permissions(["events:update"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["events:update"])),
     db: Session = Depends(get_db)
 ) -> UpdatedResponse:
     """
@@ -421,7 +446,7 @@ def cancel_event(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
@@ -434,7 +459,7 @@ def cancel_event(
     
     if not can_cancel:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=http_status.HTTP_400_BAD_REQUEST,
             detail=reason
         )
     
@@ -457,7 +482,7 @@ def cancel_event(
 @router.patch("/{event_id}/activate")
 def activate_event(
     event_id: uuid.UUID = Path(..., description="Event ID"),
-    current_user: CurrentUser = Depends(require_permissions(["events:update"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["events:update"])),
     db: Session = Depends(get_db)
 ) -> UpdatedResponse:
     """
@@ -467,7 +492,7 @@ def activate_event(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
@@ -480,7 +505,7 @@ def activate_event(
     
     if not can_activate:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=http_status.HTTP_400_BAD_REQUEST,
             detail=reason
         )
     
@@ -496,7 +521,7 @@ def activate_event(
 @router.get("/{event_id}/stats", response_model=EventStats)
 def get_event_stats(
     event_id: uuid.UUID = Path(..., description="Event ID"),
-    current_user: CurrentUser = Depends(require_permissions(["events:read"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["events:read"])),
     db: Session = Depends(get_db)
 ) -> EventStats:
     """
@@ -506,7 +531,7 @@ def get_event_stats(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
@@ -520,7 +545,7 @@ def get_event_stats(
     
     if not event:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
+            status_code=http_status.HTTP_404_NOT_FOUND,
             detail="Event not found"
         )
     
@@ -531,7 +556,7 @@ def get_event_stats(
 @router.get("/{event_id}/analytics/registrations")
 def get_registration_analytics(
     event_id: uuid.UUID = Path(..., description="Event ID"),
-    current_user: CurrentUser = Depends(require_permissions(["events:read"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["events:read"])),
     db: Session = Depends(get_db),
     days: int = Query(30, ge=1, le=365, description="Number of days for analytics")
 ) -> Dict[str, Any]:
@@ -542,7 +567,7 @@ def get_registration_analytics(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
@@ -559,7 +584,7 @@ def get_registration_analytics(
 @router.get("/{event_id}/analytics/attendance")
 def get_attendance_analytics(
     event_id: uuid.UUID = Path(..., description="Event ID"),
-    current_user: CurrentUser = Depends(require_permissions(["events:read"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["events:read"])),
     db: Session = Depends(get_db)
 ) -> Dict[str, Any]:
     """
@@ -569,7 +594,7 @@ def get_attendance_analytics(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
@@ -586,7 +611,7 @@ def get_attendance_analytics(
 @router.get("/{event_id}/attendees", response_model=PaginatedAttendees)
 def get_event_attendees(
     event_id: uuid.UUID = Path(..., description="Event ID"),
-    current_user: CurrentUser = Depends(require_permissions(["attendees:read"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["attendees:read"])),
     db: Session = Depends(get_db),
     page: int = Query(1, ge=1, description="Page number"),
     size: int = Query(20, ge=1, le=100, description="Page size"),
@@ -602,7 +627,7 @@ def get_event_attendees(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
@@ -639,7 +664,7 @@ def register_for_event(
     
     if not can_register:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=http_status.HTTP_400_BAD_REQUEST,
             detail=reason
         )
     
@@ -664,7 +689,7 @@ def add_attendee(
     event_id: uuid.UUID = Path(..., description="Event ID"),
     attendee_create: AttendeeCreate = Body(..., description="Attendee data"),
     
-    current_user: CurrentUser = Depends(require_permissions(["attendees:create"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["attendees:create"])),
     db: Session = Depends(get_db)
 ) -> CreatedResponse:
     """
@@ -674,7 +699,7 @@ def add_attendee(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
@@ -705,7 +730,7 @@ def import_attendees(
     event_id: uuid.UUID = Path(..., description="Event ID"),
     bulk_import: BulkAttendeeImport = Body(..., description="Bulk import data"),
     
-    current_user: CurrentUser = Depends(require_permissions(["attendees:create"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["attendees:create"])),
     db: Session = Depends(get_db)
 ) -> BulkOperationResponse:
     """
@@ -715,7 +740,7 @@ def import_attendees(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
@@ -746,7 +771,7 @@ def check_in_attendee(
     event_id: uuid.UUID = Path(..., description="Event ID"),
     attendee_id: uuid.UUID = Path(..., description="Attendee ID"),
     check_in_data: AttendeeCheckIn = Body(..., description="Check-in data"),
-    current_user: CurrentUser = Depends(require_permissions(["tickets:scan"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["tickets:scan"])),
     db: Session = Depends(get_db)
 ) -> SuccessResponse:
     """
@@ -756,7 +781,7 @@ def check_in_attendee(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
@@ -772,7 +797,7 @@ def check_in_attendee(
     
     if not success:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=http_status.HTTP_400_BAD_REQUEST,
             detail="Check-in failed"
         )
     
@@ -784,7 +809,7 @@ def check_out_attendee(
     event_id: uuid.UUID = Path(..., description="Event ID"),
     attendee_id: uuid.UUID = Path(..., description="Attendee ID"),
     check_out_data: AttendeeCheckOut = Body(..., description="Check-out data"),
-    current_user: CurrentUser = Depends(require_permissions(["tickets:scan"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["tickets:scan"])),
     db: Session = Depends(get_db)
 ) -> SuccessResponse:
     """
@@ -794,7 +819,7 @@ def check_out_attendee(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
@@ -810,7 +835,7 @@ def check_out_attendee(
     
     if not success:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=http_status.HTTP_400_BAD_REQUEST,
             detail="Check-out failed"
         )
     
@@ -821,7 +846,7 @@ def check_out_attendee(
 def bulk_check_in(
     event_id: uuid.UUID = Path(..., description="Event ID"),
     bulk_check_in: BulkCheckIn = Body(..., description="Bulk check-in data"),
-    current_user: CurrentUser = Depends(require_permissions(["tickets:scan"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["tickets:scan"])),
     db: Session = Depends(get_db)
 ) -> BulkOperationResponse:
     """
@@ -831,7 +856,7 @@ def bulk_check_in(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
@@ -853,7 +878,7 @@ def bulk_check_in(
 @router.get("/{event_id}/export/attendees")
 def export_attendees(
     event_id: uuid.UUID = Path(..., description="Event ID"),
-    current_user: CurrentUser = Depends(require_permissions(["attendees:read"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["attendees:read"])),
     db: Session = Depends(get_db),
     format: str = Query("csv", description="Export format (csv, xlsx)"),
     include_custom_fields: bool = Query(True, description="Include custom fields"),
@@ -866,13 +891,13 @@ def export_attendees(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     
     if format not in ["csv", "xlsx"]:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=http_status.HTTP_400_BAD_REQUEST,
             detail="Invalid format. Supported formats: csv, xlsx"
         )
     
@@ -898,7 +923,7 @@ def export_attendees(
 @router.get("/{event_id}/reports/summary")
 def get_event_summary_report(
     event_id: uuid.UUID = Path(..., description="Event ID"),
-    current_user: CurrentUser = Depends(require_permissions(["view:reports"])),
+    current_user: CurrentUser = Depends(PermissionChecker(["view:reports"])),
     db: Session = Depends(get_db)
 ) -> Dict[str, Any]:
     """
@@ -908,7 +933,7 @@ def get_event_summary_report(
     """
     if not current_user.tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Tenant access required"
         )
     

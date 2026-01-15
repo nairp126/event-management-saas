@@ -197,11 +197,37 @@ class UserService(BaseService[User, UserCreate, UserUpdate]):
             OrganizationUser.is_active == True
         ).all()
         
-        profile = self._convert_to_response(user)
-        profile.organizations = [
+        # Convert memberships to response format
+        org_memberships = [
             self._convert_membership_to_response(membership)
             for membership in memberships
         ]
+        
+        # Construct UserProfile directly with all fields from user + organizations
+        # This avoids trying to set fields on an immutable Pydantic model
+        from app.schemas.user import UserProfile
+        profile = UserProfile(
+            id=user.id,
+            email=user.email,
+            first_name=user.first_name,
+            last_name=user.last_name,
+            phone_number=user.phone_number,
+            cognito_user_id=user.cognito_user_id,
+            email_verified=user.email_verified,
+            phone_verified=user.phone_verified,
+            avatar_url=user.avatar_url,
+            bio=user.bio,
+            timezone=user.timezone,
+            locale=user.locale,
+            is_email_notifications_enabled=user.is_email_notifications_enabled,
+            is_sms_notifications_enabled=user.is_sms_notifications_enabled,
+            last_login_at=user.last_login_at,
+            mfa_enabled=user.mfa_enabled,
+            created_at=user.created_at,
+            updated_at=user.updated_at,
+            is_active=user.is_active,
+            organizations=org_memberships
+        )
         
         return profile
     

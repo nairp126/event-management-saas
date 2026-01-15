@@ -39,134 +39,161 @@ class UserService {
   private readonly basePath = "/users";
 
   async getCurrentUser(): Promise<CurrentUserResponse> {
-    const response = await apiClient.get<CurrentUserResponse>(
-      `${this.basePath}/me`
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch current user");
+    // The backend returns the UserProfile directly, not wrapped in { success: true, data: ... }
+    // We cast to unknown first because apiClient types are misleading here
+    const response = (await apiClient.get<any>(`${this.basePath}/me`)) as any;
+    
+    // Check for error response (FastAPI conventions)
+    if (response?.detail || response?.error) {
+      throw new Error(response.detail || response.error || "Failed to fetch current user");
     }
-    return response.data;
+
+    // Backend returns a flat UserProfile object with keys like id, email, organizations, etc.
+    const userProfile = response;
+
+    // Map backend UserProfile to frontend CurrentUserResponse
+    // We default to the first organization if available
+    const currentOrg = userProfile.organizations?.[0]?.organization || null;
+    const permissions = userProfile.organizations?.[0]?.permissions || [];
+
+    // Construct the user object from the profile (excluding organizations to keep it clean)
+    const { organizations, ...userData } = userProfile;
+
+    return {
+      user: { ...userData, organizations: userProfile.organizations || [] },
+      current_organization: currentOrg,
+      permissions: permissions
+    };
   }
 
   async updateProfile(data: Partial<User>): Promise<User> {
-    const response = await apiClient.patch<User>(`${this.basePath}/me`, data);
-    if (!response.success || !response.data) {
-      throw new Error("Failed to update profile");
+    const response = (await apiClient.patch<any>(`${this.basePath}/me`, data)) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to update profile");
     }
-    return response.data;
+    return response as User;
   }
 
   async switchOrganization(
     organizationId: string
   ): Promise<CurrentUserResponse> {
-    const response = await apiClient.post<CurrentUserResponse>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/switch-organization`,
       { organization_id: organizationId }
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to switch organization");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to switch organization");
     }
-    return response.data;
+
+    // Map backend UserProfile to frontend CurrentUserResponse
+    const userProfile = response;
+    const currentOrg = userProfile.organizations?.[0]?.organization || null;
+    const permissions = userProfile.organizations?.[0]?.permissions || [];
+    const { organizations, ...userData } = userProfile;
+
+    return {
+      user: { ...userData, organizations: userProfile.organizations || [] },
+      current_organization: currentOrg,
+      permissions: permissions
+    };
   }
 
   async getOrganizationUsers(
     params?: SearchParams
   ): Promise<PaginatedResponse<OrganizationUser>> {
-    const response = await apiClient.get<PaginatedResponse<OrganizationUser>>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/organization/users`,
       { params }
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch organization users");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch organization users");
     }
-    return response.data;
+    return response as PaginatedResponse<OrganizationUser>;
   }
 
   async getOrganizationUser(userId: string): Promise<OrganizationUser> {
-    const response = await apiClient.get<OrganizationUser>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/organization/users/${userId}`
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch user");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch user");
     }
-    return response.data;
+    return response as OrganizationUser;
   }
 
   async inviteUser(data: InviteUserData): Promise<OrganizationUser> {
-    const response = await apiClient.post<OrganizationUser>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/organization/users`,
       data
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to invite user");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to invite user");
     }
-    return response.data;
+    return response as OrganizationUser;
   }
 
   async bulkInviteUsers(
     data: BulkInviteData
   ): Promise<BulkInviteResult> {
-    const response = await apiClient.post<BulkInviteResult>(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/organization/users/bulk-invite`,
       data
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to send bulk invitations");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to send bulk invitations");
     }
-    return response.data;
+    return response as BulkInviteResult;
   }
 
   async updateUserRole(
     userId: string,
     data: UpdateUserRoleData
   ): Promise<OrganizationUser> {
-    const response = await apiClient.patch<OrganizationUser>(
+    const response = (await apiClient.patch<any>(
       `${this.basePath}/organization/users/${userId}/role`,
       data
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to update user role");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to update user role");
     }
-    return response.data;
+    return response as OrganizationUser;
   }
 
   async removeUser(userId: string): Promise<void> {
-    const response = await apiClient.delete(
-      `${this.basePath}/organization/users/${userId}`
-    );
-    if (!response.success) {
-      throw new Error("Failed to remove user");
+    const response = (await apiClient.delete(`${this.basePath}/organization/users/${userId}`)) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to remove user");
     }
   }
 
   async resendInvitation(userId: string): Promise<void> {
-    const response = await apiClient.post(
+    const response = (await apiClient.post<any>(
       `${this.basePath}/organization/users/${userId}/resend-invitation`
-    );
-    if (!response.success) {
-      throw new Error("Failed to resend invitation");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to resend invitation");
     }
   }
 
   async getUserActivity(userId?: string, days: number = 30): Promise<UserActivity[]> {
     const params = { days, user_id: userId };
-    const response = await apiClient.get<UserActivity[]>(`${this.basePath}/activity`, {
+    const response = (await apiClient.get<any>(`${this.basePath}/activity`, {
       params,
-    });
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch user activity");
+    })) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch user activity");
     }
-    return response.data;
+    return response as UserActivity[];
   }
 
   async getOrganizationStats(): Promise<OrganizationStats> {
-    const response = await apiClient.get<OrganizationStats>(
+    const response = (await apiClient.get<any>(
       `${this.basePath}/organization/stats`
-    );
-    if (!response.success || !response.data) {
-      throw new Error("Failed to fetch organization stats");
+    )) as any;
+    if (response?.detail) {
+      throw new Error(response.detail || "Failed to fetch organization stats");
     }
-    return response.data;
+    return response as OrganizationStats;
   }
 
   async exportUsers(format: "csv" | "xlsx" = "csv"): Promise<void> {

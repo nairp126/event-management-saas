@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Dict, Optional
 
-from sqlalchemy import Column, String, DateTime, Boolean, Text, func, JSON
+from sqlalchemy import Column, String, DateTime, Boolean, Text, func, JSON, ForeignKey
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.ext.declarative import as_declarative, declared_attr
 from sqlalchemy.orm import Session
@@ -295,6 +295,7 @@ class TenantMixin:
     
     tenant_id = Column(
         UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
         doc="ID of the tenant/organization that owns this record"

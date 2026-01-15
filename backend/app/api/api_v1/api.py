@@ -10,7 +10,8 @@ from app.api.api_v1.endpoints import (
     attendance,
     tickets,
     reports,
-    health
+    health,
+    internal
 )
 
 # Create main API router
@@ -69,4 +70,10 @@ api_router.include_router(
     health.router,
     prefix="/health",
     tags=["Health Checks"]
+)
+
+api_router.include_router(
+    internal.router,
+    prefix="/internal",
+    tags=["Internal Operations"]
 )
