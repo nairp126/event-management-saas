@@ -147,6 +147,7 @@ def main():
         tickets_bucket=storage_stack.tickets_bucket,
         user_pool=identity_stack.user_pool,
         user_pool_client=identity_stack.user_pool_client,
+        internal_api_key_secret=identity_stack.internal_api_key_secret,
         ticket_queue=messaging_stack.ticket_queue,
         **stack_props
     )

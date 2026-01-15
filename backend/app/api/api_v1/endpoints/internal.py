@@ -107,8 +107,8 @@ def provision_tenant(
         )
         
         org = org_service.create_organization(
-            organization_data=org_create,
-            created_by=str(user_uuid)
+            organization_data=org_create.dict(),
+            owner_id=user_uuid
         )
         logger.info(f"Created organization {org.id}")
         org_id = org.id

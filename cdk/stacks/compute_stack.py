@@ -46,6 +46,7 @@ class ComputeStack(cdk.Stack):
                  tickets_bucket: s3.Bucket,
                  user_pool: cognito.UserPool,
                  user_pool_client: cognito.UserPoolClient,
+                 internal_api_key_secret: secretsmanager.ISecret,
                  ticket_queue: sqs.Queue,
                  env_name: str, env_config, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
@@ -60,6 +61,7 @@ class ComputeStack(cdk.Stack):
         self.tickets_bucket = tickets_bucket
         self.user_pool = user_pool
         self.user_pool_client = user_pool_client
+        self.internal_api_key_secret = internal_api_key_secret
         self.ticket_queue = ticket_queue
         self.env_name = env_name
         self.env_config = env_config
@@ -172,6 +174,9 @@ class ComputeStack(cdk.Stack):
                 ]
             )
         )
+
+        # Grant permission to read INTERNAL_API_KEY secret
+        self.internal_api_key_secret.grant_read(self.instance_role)
 
         # Create instance profile
         self.instance_profile = iam.InstanceProfile(
@@ -381,6 +386,11 @@ echo "DATABASE_NAME: $DATABASE_NAME"
 echo "DATABASE_USER: $DATABASE_USER"
 echo "REDIS_ENDPOINT: ${{REDIS_ENDPOINT:0:30}}..."
 
+# Internal API Key from Secrets Manager
+echo "Fetching Internal API Key..."
+INTERNAL_API_KEY=$(aws secretsmanager get-secret-value --secret-id "/attendance-saas/{self.env_name}/internal-api-key" --query "SecretString" --output text --region {self.region})
+
+
 # ===== Create environment file with fetched values =====
 cat > /opt/attendance-saas/.env << EOF
 # Environment
@@ -415,6 +425,9 @@ COGNITO_REGION={self.region}
 
 # CORS Configuration
 CORS_ORIGINS=["http://localhost:3000", "http://localhost:3001", "http://localhost:5173"]
+
+# Internal API Configuration
+INTERNAL_API_KEY=$INTERNAL_API_KEY
 EOF
 
 chown appuser:appuser /opt/attendance-saas/.env
