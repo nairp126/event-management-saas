@@ -35,3 +35,7 @@ cd ../frontend && npm ci && npm start
 ```
 
 In a second terminal, start the backend with `uvicorn app.main:app --reload` from `backend/`. Sign-in needs an AWS Cognito user pool.
+
+## License
+
+[MIT + NO CLAUDE (MITNC-1.0)](LICENSE). It excludes Anthropic, PBC, so it is not an OSI-approved open source license.
